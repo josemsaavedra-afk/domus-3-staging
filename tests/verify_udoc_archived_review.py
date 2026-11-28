@@ -21,6 +21,8 @@ const udocReviewUrl='/v1/documents/review', udocReviewButton={disabled:false};
 let udocArchiveOpening=false, udocReviewSession, selectedDocumentFiles=[], calls=0, copies=0, failRaw=false;
 let udocReviewSaving=false, economicDrafts=[];
 const user={id:'account'}, household={id:'home'};
+const normDocText=value=>value.toLowerCase();
+const personFromDocumentText=value=>({'Persona Titular':'owner','Persona Pagadora':'payer'})[value]??null;
 const original=new Blob(['factura archivada'],{type:'application/pdf'});
 const doc={id:'invoice',household_id:'home',file_retained:true,storage_path:'home/invoice.pdf',
   document_type:'invoice',file_name:'invoice.pdf',updated_at:'2026-11-28T11:00:00Z'};
@@ -62,6 +64,19 @@ window.fetch=async (url,options)=>{
 checks = """
 const assert=(condition,message)=>{if(!condition)throw Error(message);};
 (async()=>{
+ const fields={'document.kind':'Factura','reference.document':'F-12','party.issuer.name':'Proveedor',
+  'party.recipient.name':'Persona Titular','party.payer.name':'Persona Pagadora',
+  'movement.type':'expense','payment.status':'Pagado','date.issue':'2026-11-27','total.payable':'12.89'};
+ const paid=udocDraftFromReview({},fields);
+ assert(paid.status==='done'&&paid.person_id==='owner'&&paid.payer_person_id==='payer','roles and explicit payment are distinct');
+ const unknown=udocDraftFromReview({},{...fields,'payment.status':null,'party.payer.name':null});
+ assert(unknown.status===null&&unknown.payer_person_id===null,'unknown payment and payer remain open');
+ const local={invoice_number:'F-12',amount:12.89,type:'expense',status:'done',person_id:'owner',
+  payer_person_id:'payer',expense_scope:'business'};
+ const first=udocReviewDraftState([local],[unknown],'hash','first');
+ const second=udocReviewDraftState(first.prepared,[unknown],'hash','second');
+ assert(second.prepared[0].status==='done'&&second.prepared[0].payer_person_id==='payer'&&
+  second.prepared[0].expense_scope==='business','paid state, payer and scope survive re-review');
  assert(canAnalyzeArchivedUdoc(doc),'archived invoice is eligible');
  assert(!canAnalyzeArchivedUdoc({...doc,series_id:'linked'}),'confirmed movement is ineligible');
  await openStoredUdocReview(doc.id,true);
