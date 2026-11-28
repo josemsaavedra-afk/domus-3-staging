@@ -55,7 +55,7 @@ window.fetch=async (url,options)=>{
  if(await options.body.text()!==await original.text())throw Error('wrong bytes');
  return {ok:true,json:async()=>({schema_version:'1.0',automatic_economic_action:false,
   source_sha256:udocReviewSession.digest,attempts:[{interpretation:{document_type:'invoice',
-  fields:[{path:'reference.document',value:'F-12'},{path:'party.issuer.name',value:'Proveedor de prueba'},
+  fields:[{path:'reference.document',value:'F-12'},{path:'document.kind',value:'Factura'},{path:'party.issuer.name',value:'Proveedor de prueba'},
           {path:'date.issue',value:'2026-11-27'},{path:'total.payable',value:'12,89'}]}}]})};
 };
 """
