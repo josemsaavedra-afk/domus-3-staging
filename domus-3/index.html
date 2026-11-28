@@ -1334,7 +1334,7 @@ async function udocClaimReading(doc,session){
  if(doc.extracted_data?.udoc_pending_attempt)throw new Error('Hay una lectura anterior sin resultado confirmado. Consulta el Archivo de referencias; no se volverá a llamar a IA automáticamente.');
  await udocVerifyWriter(session);
  const claim={id:crypto.randomUUID(),source_sha256:session.digest,started_at:new Date().toISOString()};
- const payload={extracted_data:{...(doc.extracted_data||{}),udoc_pending_attempt:claim}};
+ const payload={extracted_data:{...(doc.extracted_data||{}),source_sha256:session.digest,udoc_pending_attempt:claim}};
  const written=await sb.from('documents').update(payload).eq('id',doc.id).eq('household_id',session.home).eq('updated_at',doc.updated_at).select('id,updated_at');udocRequireCurrentReview(session);
  if(written.error||written.data?.length!==1||written.data[0].id!==doc.id||!Number.isFinite(Date.parse(written.data[0].updated_at)))throw new Error('No se confirmó el inicio de la lectura. No se ha llamado a IA; revisa el Archivo de referencias antes de repetir.');
  return {...doc,...payload,updated_at:written.data[0].updated_at};
