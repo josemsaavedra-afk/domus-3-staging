@@ -36,7 +36,7 @@ test('duplicate detection is non-destructive and only after user consent',()=>{
 });
 
 test('duplicate lookup searches the full household archive, not the 500 visible records',()=>{
-  const start=html.indexOf('async function importSelectedDocuments()');
+  const start=html.indexOf('async function importSelectedDocuments(');
   const end=html.indexOf('async function getDocumentBlob(',start);
   assert.ok(start>=0&&end>start);
   const importer=html.slice(start,end);
