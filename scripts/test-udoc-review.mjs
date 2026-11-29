@@ -9,6 +9,7 @@ const {chromium}=await import(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES?`${
 const base=resolve('domus-3'),html=await readFile(base+'/index.html','utf8');
 const markup=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 const handler=html.slice(html.indexOf('const udocReviewButton='),html.indexOf('async function getDocumentBlob('));
+const viewer=html.slice(html.indexOf('async function showDocumentOriginal('),html.indexOf('async function analyzeDocument('));
 const confirmation=html.slice(html.indexOf('function documentConfirmationState('),html.indexOf('function movementDocuments('));
 const simplify=html.slice(html.indexOf('function simplifyDocumentReview('),html.indexOf('function optsFor('));
 const archive=html.slice(html.indexOf('function documentSourceText('),html.indexOf('let selectedDocumentFiles=[];'));
@@ -38,7 +39,7 @@ try{
     const persisted=JSON.parse(localStorage.getItem('udoc-protocol')||'null');
     Object.assign(window,{DOMUS_CONFIG:{udocReview:true},user:{id:'actor-a'},household:{id:'home-a'},series:persisted?.series||[],documents:persisted?.documents||[],currentDocDrafts:[],currentDocumentId:null,documentLoadState:'ready',pendingDocumentDraftBatches:[],savingDocumentDraft:false,fixtureMode:'normal',fixtureNoArchiveSeed:false,fixtureStoredBodies:persisted?.storedBodies||{},fixtureBlobs:{},fixtureUploads:[],fixtureWrites:0,fixtureReads:[],fixtureAlerts:[],
      people:[{id:'person-a',household_id:'home-a',name:'Persona de prueba',active:true}],accounts:[{id:'account-a',household_id:'home-a',name:'Cuenta de prueba',active:true}],paymentMethods:[],categories:[{id:'category-a',household_id:'home-a',name:'Gasto de prueba',kind:'expense',active:true},{id:'income-category',household_id:'home-a',name:'Ingreso de prueba',kind:'income',active:true}],
-     escapeHtml:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),euro:n=>Number(n).toFixed(2)+' €',
+     normDocText:s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),escapeHtml:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),euro:n=>Number(n).toFixed(2)+' €',
      unresolvedIncomeReferences:()=>[],draftLinkedIncomeIds:()=>[],documentIncomeOptions:()=>[],bestPendingMatch:()=>null,settlementIncomeDate:()=>null,draftTransportReference:()=>null,
      duplicateCandidates:()=>[],duplicateWarning:()=>true,autoLinkDocumentRelations:async()=>{},insertDocumentLinkSafely:async()=>{},friendlyCloudError:e=>e.message||String(e),domusActionFeedback:()=>{},alert:m=>fixtureAlerts.push(m),
      openNextDocumentDraftBatch:()=>document.getElementById('docAnalysisModal').classList.remove('show'),
@@ -49,7 +50,7 @@ try{
      getDocumentBlob:async doc=>{if(fixtureBlobs[doc.storage_path])return fixtureBlobs[doc.storage_path];const stored=fixtureStoredBodies[doc.storage_path];if(!stored)throw Error('Synthetic archive unconfirmed');return new Blob([stored.text],{type:stored.type});},
      sb:{storage:{from:bucket=>({upload:async(path,file)=>{if(bucket!=='household-documents')throw Error('Wrong bucket');fixtureUploads.push(path);if(fixtureMode==='archive-fail')return{error:{message:'Synthetic archive failure'}};fixtureBlobs[path]=file;fixtureStoredBodies[path]={text:await file.text(),type:file.type};persistFixture();return{data:{path}};}})},auth:{getSession:async()=>({data:{session:{user:{id:user.id},access_token:'synthetic-session'}}})},from:table=>{
       if(table!=='documents')throw Error('Unexpected table');const filters=[];let patch=null,insertion=null,hashQuery=false;
-      const q={insert:row=>{insertion=row;return q;},single:async()=>{const row={...insertion,updated_at:'2026-11-13T08:00:00Z'};if(documents.some(d=>d.id===row.id))return{error:{code:'23505'}};documents.push(row);persistFixture();return{data:row};},select:()=>patch?write():q,eq:(k,v)=>{filters.push([k,v]);return q;},or:()=>{hashQuery=true;return q;},limit:async()=>{
+      const q={insert:row=>{insertion=row;return q;},single:async()=>{if(patch){const result=await write();return {data:result.data[0]&&documents.find(row=>row.id===result.data[0].id)};}const row={...insertion,updated_at:'2026-11-13T08:00:00Z'};if(documents.some(d=>d.id===row.id))return{error:{code:'23505'}};documents.push(row);persistFixture();return{data:row};},select:fields=>patch&&fields!=='*'?write():q,maybeSingle:async()=>({data:documents.find(row=>filters.every(([k,v])=>row[k]===v))}),eq:(k,v)=>{filters.push([k,v]);return q;},or:()=>{hashQuery=true;return q;},limit:async()=>{
        fixtureReads.push({filters,hashQuery});if(fixtureMode==='switch-home'){household={id:'home-b'};return{data:documents};}
        const matches=documents.filter(row=>filters.every(([k,v])=>row[k]===v));return{data:fixtureMode==='ambiguous'&&hashQuery?[...matches,...matches.map(row=>({...row,id:'ambiguous'}))]:matches};
       },update:payload=>{patch=payload;return q;}};
@@ -59,8 +60,8 @@ try{
     document.querySelectorAll('section[id$="View"]').forEach(node=>node.classList.add('hidden'));document.getElementById('documentsView').classList.remove('hidden');
     for(const node of document.querySelectorAll('.app,.app-shell,#app,#appScreen'))node.classList.remove('hidden');document.querySelector('.auth-wrap')?.remove();
    });
-   await page.addScriptTag({url:'/src/classification/master.js'});await page.addScriptTag({content:select+'\n'+archive+'\n'+simplify+'\n'+confirmation+'\n'+handler});
-   await page.evaluate(()=>{document.getElementById('docFile').onchange=e=>selectDocumentFiles(e.target);});
+   await page.addScriptTag({url:'/src/classification/master.js'});await page.addScriptTag({content:select+'\n'+archive+'\n'+simplify+'\n'+confirmation+'\n'+handler+'\n'+viewer});
+   await page.evaluate(()=>{document.getElementById('udocReviewBtn').style.display='';document.getElementById('docFile').onchange=e=>selectDocumentFiles(e.target);});
   }
   async function selectOriginal(name='original-protocol.txt',invalid=false){
    const buffer=Buffer.from(invalid==='packet'?'PACKET protocol document':invalid?'INVALID protocol document':'protocol document only');
@@ -73,12 +74,24 @@ try{
   await page.locator('[data-udoc-path="total.payable"]').fill('13,75');
   await page.click('#udocReviewSaveBtn');await page.locator('#docAnalysisModal.show').waitFor();
   assert.equal(await page.inputValue('#ddAmount0'),'13.75');assert.equal(await page.locator('[data-create-draft]').isEnabled(),true);assert.equal(await page.evaluate(()=>series.length),0);
-  await page.selectOption('#ddType0','expense');await page.selectOption('#ddPerson0','person-a');await page.selectOption('#ddPayer0','person-a');await page.selectOption('#ddAccount0','account-a');await page.selectOption('#ddCategory0','category-a');
-  await page.locator('details').filter({has:page.locator('#ddScope0')}).evaluate(node=>node.open=true);await page.selectOption('#ddScope0','business');
+  await page.selectOption('#ddType0','expense');await page.selectOption('#ddStatus0','done');
+  await page.fill('#ddDate0','2026-11-14');
+  await page.getByRole('button',{name:'Ver original',exact:true}).filter({visible:true}).click();
+  await page.locator('#documentOriginal[open] #documentOriginalDownload').waitFor();
+  await page.locator('#documentOriginal').getByRole('button',{name:'Volver'}).click();
+  assert.equal(await page.inputValue('#ddDate0'),'2026-11-14');
+  await page.getByRole('button',{name:'Guardar revisión',exact:true}).filter({visible:true}).click();
+  await page.waitForFunction(()=>document.getElementById('documentReviewNotice').textContent.includes('✓'));
+  assert.equal(await page.evaluate(()=>series.length),0);
+  await boot();
+  await page.evaluate(()=>openStoredDocumentDraft(documents[0].id));
+  assert.equal(await page.inputValue('#ddDate0'),'2026-11-14');
+  assert.equal(await page.inputValue('#ddStatus0'),'done');await page.selectOption('#ddPerson0','person-a');await page.selectOption('#ddPayer0','person-a');await page.selectOption('#ddAccount0','account-a');await page.selectOption('#ddCategory0','category-a');
+  await page.selectOption('#ddScope0','business');
   await page.click('[data-create-draft]');await page.waitForFunction(()=>series.length===1&&documents[0].analysis_status==='confirmed'&&!savingDocumentDraft);
   assert.deepEqual(await page.evaluate(()=>fixtureAlerts),[]);assert.equal(await page.evaluate(()=>documents[0].extracted_data.udoc_review_history.length),1);
   const beforeReopen=reviewRequests;await boot();
-  await page.evaluate(()=>renderDocuments());await page.click('#documentsList button[onclick^="openStoredDocumentDraft"]');assert.match(await page.locator('#docDrafts').textContent(),/Propuesta confirmada/);assert.equal(reviewRequests,beforeReopen);assert.equal(await page.evaluate(()=>series.length),1);
+  await page.evaluate(()=>renderDocuments());await page.locator('#documentsList article button').first().click();await page.getByRole('button',{name:'Revisar movimiento',exact:true}).click();assert.match(await page.locator('#docDrafts').textContent(),/Propuesta confirmada/);assert.equal(reviewRequests,beforeReopen);assert.equal(await page.evaluate(()=>series.length),1);
   // A renamed identical original resolves by hash; another saved review cannot create a second draft.
   await page.evaluate(()=>document.getElementById('docAnalysisModal').classList.remove('show'));await selectOriginal('renamed-protocol.txt');await page.click('#udocReviewSaveBtn');await page.waitForFunction(()=>!document.getElementById('udocReviewDialog').open);assert.equal(await page.evaluate(()=>documents[0].extracted_data.drafts.length),1);assert.equal(await page.evaluate(()=>series.length),1);assert.equal(reviewRequests,beforeReopen);assert.equal(await page.evaluate(()=>fixtureReads.every(read=>read.filters.some(([k,v])=>k==='household_id'&&v==='home-a'))),true);
   // Concurrent revision: keep edits open, never claim success or retry the mutation.
@@ -86,7 +99,7 @@ try{
   await page.evaluate(()=>document.getElementById('udocReviewDialog').close());await selectOriginal('scope-switch.txt');await page.evaluate(()=>fixtureMode='switch-home');const scopedWrites=await page.evaluate(()=>fixtureWrites);await page.click('#udocReviewSaveBtn');await page.waitForFunction(()=>document.getElementById('udocReviewStatus').textContent.includes('han cambiado'));assert.equal(await page.evaluate(()=>fixtureWrites),scopedWrites);assert.equal(await page.locator('#udocReviewDialog').evaluate(node=>node.open),false);assert.equal(await page.locator('[data-udoc-path]').count(),0);
   // A file with two invoices and an empty section must expose exactly two independent drafts.
   await page.evaluate(()=>localStorage.removeItem('udoc-protocol'));await boot();await selectOriginal('packet-protocol.txt','packet');assert.match(await page.locator('#udocReviewFields').textContent(),/Documento 1/);await page.click('#udocReviewSaveBtn');await page.locator('#docAnalysisModal.show').waitFor();assert.equal(await page.locator('[data-create-draft]').count(),2);
-  for(const i of [0,1]){await page.selectOption('#ddType'+i,'income');await page.selectOption('#ddPerson'+i,'person-a');await page.selectOption('#ddPayer'+i,'person-a');await page.selectOption('#ddAccount'+i,'account-a');await page.selectOption('#ddCategory'+i,'income-category');await page.locator('details').filter({has:page.locator('#ddScope'+i)}).evaluate(node=>node.open=true);await page.selectOption('#ddScope'+i,'business');}
+  for(const i of [0,1]){await page.selectOption('#ddType'+i,'income');await page.selectOption('#ddStatus'+i,'pending');await page.selectOption('#ddPerson'+i,'person-a');await page.selectOption('#ddPayer'+i,'person-a');await page.selectOption('#ddAccount'+i,'account-a');await page.selectOption('#ddCategory'+i,'income-category');await page.selectOption('#ddScope'+i,'business');}
   await page.click('[data-create-draft="0"]');await page.waitForFunction(()=>series.length===1&&!savingDocumentDraft);await page.click('[data-create-draft="1"]');await page.waitForFunction(()=>series.length===2&&documents[0].analysis_status==='confirmed'&&!savingDocumentDraft);assert.deepEqual(await page.evaluate(()=>series.map(s=>s.amount)),[100,20]);assert.equal(await page.evaluate(()=>series.every(s=>s.type==='income')),true);assert.deepEqual(await page.evaluate(()=>fixtureAlerts),[]);
   // An invalid model interpretation can be archived but never creates an economic draft.
   await page.evaluate(()=>localStorage.removeItem('udoc-protocol'));await boot();await selectOriginal('invalid-protocol.txt',true);await page.click('#udocReviewSaveBtn');await page.waitForFunction(()=>!document.getElementById('udocReviewDialog').open);assert.equal(await page.evaluate(()=>documents[0].extracted_data.drafts.length),0);assert.equal(await page.evaluate(()=>series.length),0);
