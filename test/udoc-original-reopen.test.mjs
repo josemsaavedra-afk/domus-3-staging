@@ -12,7 +12,7 @@ async function fixture(mode='hash'){
  const calls=[],row={id:'stored',household_id:'home',file_name:'old-name.txt',
   storage_path:'retained',file_retained:true,extracted_data:{source_sha256:digest}};
  const session={file,owner:'actor',home:'home'};
- const context=vm.createContext({crypto:webcrypto,file,session,udocReviewSession:session,
+ const context=vm.createContext({normDocText: v=>String(v).toLowerCase(),personFromDocumentText:()=>null,crypto:webcrypto,file,session,udocReviewSession:session,
   user:{id:'actor'},household:{id:'home'},selectedDocumentFiles:[file],
   getDocumentBlob:async()=>{calls.push('read original');return file;},
   sb:{from(table){

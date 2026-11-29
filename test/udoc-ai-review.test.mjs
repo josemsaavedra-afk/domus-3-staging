@@ -101,7 +101,7 @@ test('an unvalidated paid interpretation is visibly quarantined for review', asy
 
 test('only a complete reviewed invoice becomes a draft and settlement-like readings remain blocked', async () => {
   const source = html.slice(html.indexOf('const udocReviewButton='), html.indexOf('async function getDocumentBlob'));
-  const context = vm.createContext({ document: { querySelectorAll: () => [] } });
+  const context = vm.createContext({ normDocText: v=>String(v).toLowerCase(), personFromDocumentText:()=>null, document: { querySelectorAll: () => [] } });
   vm.runInContext(source.slice(source.indexOf('const udocMoney='), source.indexOf('async function udocArchivedDocument'))+';globalThis.__udocDraftFromReview=udocDraftFromReview;', context);
   const invoice = context.__udocDraftFromReview({ interpretation: { document_type: 'invoice' } }, {
     'document.kind': 'invoice', 'party.issuer.name': 'Proveedor real', 'reference.document': 'F-42',
@@ -121,7 +121,7 @@ test('only a complete reviewed invoice becomes a draft and settlement-like readi
 
 test('saving a reopened review preserves its confirmed movement and identifies the original by SHA-256', () => {
   const source = html.slice(html.indexOf('const udocReviewButton='), html.indexOf('async function getDocumentBlob'));
-  const context = vm.createContext({ document: { querySelectorAll: () => [] } });
+  const context = vm.createContext({ normDocText: v=>String(v).toLowerCase(), personFromDocumentText:()=>null, document: { querySelectorAll: () => [] } });
   vm.runInContext(source.slice(source.indexOf('function udocOriginalMatches'), source.indexOf('async function udocArchivedDocument'))+';globalThis.__udocOriginalMatches=udocOriginalMatches;globalThis.__udocReviewDraftState=udocReviewDraftState;', context);
   const original = { file_name: 'same-name.pdf', file_size: 42, extracted_data: { source_sha256: 'sha-original' } };
   assert.equal(context.__udocOriginalMatches(original, 'sha-original'), true);
@@ -151,7 +151,7 @@ test('save, confirm and reopen retain the review and block a second draft after 
       },
       querySelectorAll: () => Object.entries(fields).map(([path, value]) => ({ dataset: { udocPath: path }, value })),
     },
-    window: {}, selectedDocumentFiles: [file], user: { id: 'user' }, household: { id: 'home' },
+    normDocText: v=>String(v).toLowerCase(), personFromDocumentText:()=>null, window: {}, selectedDocumentFiles: [file], user: { id: 'user' }, household: { id: 'home' },
     documents: [documentRow], file, attempts, structuredClone,
     updateRowSafely: async (_table, _id, payload) => Object.assign(documentRow, structuredClone(payload)),
     sb: {auth:{getSession:async()=>({data:{session:{user:{id:'user'},access_token:'fixture'}}})},

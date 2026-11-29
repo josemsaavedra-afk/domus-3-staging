@@ -221,6 +221,11 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 #udocReviewDialog{width:min(680px,calc(100vw - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--ink)}#udocReviewDialog::backdrop{background:#10212a88}#udocReviewFields fieldset{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px}#udocReviewFields label{font-size:13px;font-weight:600;min-width:0}#udocReviewFields input{width:100%;min-width:0;box-sizing:border-box;font-size:16px;font-weight:400}#udocReviewFields p{overflow-wrap:anywhere;font-size:13px;line-height:1.45}
 </style>
 <style>
+.document-review-toolbar { position:sticky; top:0; z-index:1; background:var(--card,#fff); padding:8px 0; }
+#documentDetails, #documentOriginal { width:min(96vw, 900px); max-height:92dvh; color:inherit; background:var(--card,#fff); border:1px solid #999; border-radius:12px; }
+#documentDetails::backdrop, #documentOriginal::backdrop { background:#0009; }
+#documentOriginalContent { overflow:auto; max-height:65dvh; }
+#documentOriginalContent img, #documentOriginalContent canvas { display:block; max-width:none; }
 #docAnalysisModal .draft-grid > .field { min-width: 0; }
 #docAnalysisModal .draft-grid select { min-width: 0; max-width: 100%; }
 #docAnalysisModal .draft-grid label { overflow-wrap: anywhere; }
@@ -273,7 +278,7 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 
 <div id="appScreen" class="shell hidden">
 <aside>
-  <div class="brand">DOMUS · 3.0.0-rc.1.147 · Build 30191<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
+  <div class="brand">DOMUS · 3.0.0-rc.1.151 · Build 30195<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
   <nav class="app-nav">
     <span class="nav-group">Día a día</span>
     <button data-view="dashboard" class="active"><span class="nav-icon">⌂</span><span>Inicio</span></button>
@@ -374,18 +379,17 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
     <div class="card"><h2>Importar movimientos bancarios</h2><p>Compara un CSV con lo que ya has registrado. La revisión es opcional y no calcula saldos bancarios.</p><button class="btn" type="button" onclick="openBankImport()">Importar CSV del banco</button></div>
     <div class="grid two">
       <div class="card"><div class="section-title"><h2>Gestión de documentos</h2><span class="badge-v">3.0 · RC1</span></div>
-        <p class="muted">Selecciona una o varias facturas, tickets o justificantes desde Archivos/iCloud. DOMUS los lee para proponerte movimientos, pero <strong>conserva el original cuando confirma su guardado</strong> y mantiene su relación con el movimiento. La lectura de IA exige confirmar antes esa copia privada.</p>
         <div class="stack">
-          <div class="field"><label>Documentos</label><div class="actions"><button class="btn" type="button" onclick="document.getElementById('docCamera').click()">📷 Cámara</button><button class="btn" type="button" onclick="document.getElementById('docPhoto').click()">🖼️ Fototeca</button><button class="btn primary" type="button" onclick="document.getElementById('docFile').click()">📁 Archivos / iCloud</button></div><input id="docCamera" class="hidden" type="file" accept="image/*" capture="environment" onchange="selectDocumentFiles(this)"><input id="docPhoto" class="hidden" type="file" accept="image/*" multiple onchange="selectDocumentFiles(this)"><input id="docFile" class="hidden" type="file" multiple accept="image/*,.pdf,application/pdf,.csv,text/csv,text/plain" onchange="selectDocumentFiles(this)"><div id="docSelectedFile" class="muted" style="margin-top:8px">Ningún archivo seleccionado.</div></div>
+          <div class="field"><label>Documentos</label><div class="actions"><button class="btn" type="button" onclick="document.getElementById('docCamera').click()">Fotografiar documento</button><button class="btn" type="button" onclick="document.getElementById('docPhoto').click()">🖼️ Fototeca</button><button class="btn primary" type="button" onclick="document.getElementById('docFile').click()">Subir documentos</button></div><input id="docCamera" class="hidden" type="file" accept="image/*" capture="environment" onchange="selectDocumentFiles(this)"><input id="docPhoto" class="hidden" type="file" accept="image/*" multiple onchange="selectDocumentFiles(this)"><input id="docFile" class="hidden" type="file" multiple accept="image/*,.pdf,application/pdf,.csv,text/csv,text/plain" onchange="selectDocumentFiles(this)"><div id="docSelectedFile" class="muted" style="margin-top:8px">Ningún archivo seleccionado.</div></div>
           <div class="field"><label for="docType">Tipo por defecto</label><select id="docType"><option value="invoice">Factura</option><option value="ticket">Ticket</option><option value="receipt">Recibo</option><option value="bank_statement">Extracto bancario</option><option value="proof">Justificante de pago/cobro</option><option value="other">Otro</option></select></div>
           <div class="field"><label for="docDate">Fecha alternativa si no se puede leer (opcional)</label><input id="docDate" type="date"></div>
           <div class="field"><label for="docSeries">Vincular a movimiento existente (opcional)</label><select id="docSeries"></select></div>
           <div class="field"><label for="docNotes">Notas</label><textarea id="docNotes"></textarea></div>
-          <button class="btn primary" id="uploadDocBtn" type="button" onclick="importSelectedDocuments()">Leer y proponer movimientos</button>
-          <button class="btn" id="udocReviewBtn" type="button" hidden>Analizar o recuperar lectura de IA</button>
+          <button class="btn primary" id="uploadDocBtn" type="button" onclick="importSelectedDocuments()">Guardar en el archivo</button>
+          <button id="udocReviewBtn" type="button" style="display:none" hidden>Analizar o recuperar lectura de IA</button>
           <p id="udocReviewStatus" role="status" aria-live="polite"></p>
           <dialog id="udocReviewDialog" aria-labelledby="udocReviewTitle">
-            <h2 id="udocReviewTitle">Revisar lectura de IA</h2>
+            <h2 id="udocReviewTitle">Revisar lectura de IA</h2><button type="button" class="btn" onclick="showDocumentOriginal(udocReviewSession?.archivedId)">Ver original</button>
             <p>Comprueba cada dato con el original. Guarda la revisión para conservar tus cambios; después podrás confirmar el movimiento desde su propuesta.</p>
             <div id="udocReviewFields" class="stack"></div>
             <div class="actions"><button id="udocReviewSaveBtn" class="btn primary" type="button">Guardar revisión</button><form method="dialog"><button class="btn" type="submit">Cerrar revisión</button></form></div>
@@ -394,7 +398,13 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
           <div class="doc-batch"><strong>Control de duplicados</strong><div class="muted">DOMUS comprueba número de factura y emisor. Compartir fecha e importe no basta para considerar dos facturas duplicadas.</div></div>
         </div>
       </div>
-      <div class="card"><div class="section-title"><h2>Archivo de referencias</h2></div><p class="muted">Aquí se conserva el nombre del archivo y sus vínculos. Los originales siguen en tu iCloud.</p><div id="documentsList"></div></div>
+      <div class="card"><h2>Archivo de documentos</h2>
+      <div class="field"><label for="documentSearch">Buscar documentos</label><input id="documentSearch" type="search" oninput="renderDocuments()"></div>
+      <div class="field"><label for="documentFilter">Estado</label><select id="documentFilter" onchange="renderDocuments()">
+        <option value="">Todos</option><option value="analysis">Pendientes de analizar</option>
+        <option value="review">Pendientes de revisar</option><option value="linked">Contabilizados o vinculados</option>
+        <option value="archive">Archivados sin movimiento</option>
+      </select></div><div id="documentsList"></div></div>
     </div>
   </section>
 
@@ -423,7 +433,30 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 
 <div class="modal" id="movementDetailModal" role="dialog" aria-modal="true" aria-labelledby="movementDetailTitle"><div class="modal-box" style="width:min(700px,100%)"><div class="modal-head"><h2 id="movementDetailTitle">Detalle del movimiento</h2><button class="x" aria-label="Cerrar" onclick="closeMovementDetail()">×</button></div><div id="statementCandidateReview" class="hidden"></div><div id="movementDetailBody" class="detail-grid"></div><div id="movementDetailLinks" style="margin-top:12px"></div><div class="form-actions"><button class="btn" id="detailFollowUpBtn" hidden>Pendiente de liquidación</button><button class="btn" id="detailDoneBtn">Marcar realizado</button><button class="btn primary" id="detailEditBtn">Editar</button></div></div></div>
 
-<div class="modal" id="docAnalysisModal"><div class="modal-box"><div class="modal-head"><h2>Revisar movimientos propuestos</h2><button class="x" aria-label="Cerrar" onclick="closeDocAnalysis()">×</button></div><div id="docAnalysisInfo" class="msg info"></div><div id="docDrafts"></div><div class="actions"><button type="button" class="btn" id="docNextWithoutSaving" onclick="openNextDocumentDraftBatch()">Dejar para después / siguiente</button></div></div></div>
+<dialog id="documentDetails" aria-labelledby="documentDetailsTitle">
+ <form method="dialog" class="modal-head"><h2 id="documentDetailsTitle"></h2><button class="btn">Cerrar</button></form>
+ <p id="documentDetailsState"></p>
+ <div id="documentDetailsActions" class="actions"></div>
+</dialog>
+<dialog id="documentOriginal" aria-labelledby="documentOriginalTitle">
+  <form method="dialog" class="modal-head">
+    <h2 id="documentOriginalTitle">Documento original</h2>
+    <button class="btn">Volver</button>
+  </form>
+  <p id="documentOriginalStatus" role="status"></p>
+  <div class="actions">
+    <button type="button" class="btn" id="documentZoomOut">− Alejar</button>
+    <button type="button" class="btn" id="documentZoomIn">+ Ampliar</button>
+    <button type="button" class="btn" id="documentPrevPage">Anterior</button>
+    <button type="button" class="btn" id="documentNextPage">Siguiente</button>
+    <a id="documentOriginalDownload" class="btn" hidden>Descargar</a>
+  </div>
+  <div id="documentOriginalContent"></div>
+</dialog>
+<div class="modal" id="docAnalysisModal"><div class="modal-box"><div class="modal-head"><h2>Revisar movimientos propuestos</h2><button class="x" aria-label="Cerrar" onclick="closeDocAnalysis()">×</button></div><div class="document-review-toolbar">
+  <button type="button" class="btn" onclick="showDocumentOriginal(currentDocumentId)">Ver original</button>
+  <span id="documentReviewNotice" role="status" aria-live="polite"></span>
+</div><div id="docAnalysisInfo" class="msg info"></div><div id="docDrafts"></div><div class="actions"><button type="button" class="btn" id="docNextWithoutSaving" onclick="openNextDocumentDraftBatch()">Dejar para después / siguiente</button></div></div></div>
 
 <script src="./src/documents/transporterp-engine.js"></script>
 <script src="./src/classification/master.js"></script>
@@ -1014,7 +1047,7 @@ function documentSourceText(d){
 }
 function canReanalyzeDocument(d){
  const drafts=Array.isArray(d?.extracted_data?.drafts)?d.extracted_data.drafts:[];
- return !d?.extracted_data?.udoc_pending_attempt&&!d?.extracted_data?.udoc_raw_result&&!d?.extracted_data?.udoc_latest_review&&!drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id)&&!!(d?.storage_path||documentSourceText(d));
+ return !d?.deletion_pending&&!d?.extracted_data?.drafts?.some(x=>x.manual_review_saved)&&!d?.extracted_data?.udoc_pending_attempt&&!d?.extracted_data?.udoc_raw_result&&!d?.extracted_data?.udoc_latest_review&&!drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id)&&!!(d?.storage_path||documentSourceText(d));
 }
 async function rereadArchivedDocument(d,opts={}){
  if(!canReanalyzeDocument(d))throw new Error('No hay una fuente conservada para releer este documento o ya existen movimientos confirmados.');
@@ -1090,6 +1123,7 @@ async function reanalyzePendingDocuments(){
 }
 function openStoredDocumentDraft(id){const doc=documents.find(d=>d.id===id);if(!doc?.extracted_data?.drafts?.length)return;pendingDocumentDraftBatches=[];renderDocDrafts(structuredClone(doc.extracted_data.drafts),doc)}
 function documentArchiveState(d){
+ if(d.deletion_pending)return {label:"ELIMINACIÓN PENDIENTE"};
  const drafts=Array.isArray(d.extracted_data?.drafts)?d.extracted_data.drafts:[];
  const confirmed=drafts.filter(x=>x.review_status==='confirmed'&&x.confirmed_series_id&&series.some(m=>m.id===x.confirmed_series_id));
  const missing=drafts.filter(x=>x.review_status==='confirmed'&&(!x.confirmed_series_id||!series.some(m=>m.id===x.confirmed_series_id)));
@@ -1109,18 +1143,140 @@ function documentArchiveState(d){
 }
 function canAnalyzeArchivedUdoc(d){
  const drafts=Array.isArray(d?.extracted_data?.drafts)?d.extracted_data.drafts:[];
- return Boolean(udocReviewUrl&&d?.file_retained&&d.storage_path&&
-  ['invoice','ticket','receipt','other'].includes(d.document_type)&&
+ return Boolean(udocReviewUrl&&!d?.deletion_pending&&d?.file_retained&&d.storage_path&&
+  ['invoice','ticket','receipt','proof','other','unknown'].includes(d.document_type)&&
   !d.series_id&&d.analysis_status!=='confirmed'&&
   !drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id));
 }
-function renderDocuments(){const el=document.getElementById('documentsList');if(!el)return;
- const states=documents.map(d=>({d,state:documentArchiveState(d)}));
- const done=states.filter(x=>x.state.label==='CREADO'||x.state.label==='VINCULADO').length;
- const pending=states.filter(x=>['PENDIENTE','PARCIAL','POSIBLE DUPLICADO'].includes(x.state.label)).length;
- const errors=states.filter(x=>['ERROR DE LECTURA','SIN PROPUESTA','REVISAR VÍNCULO'].includes(x.state.label)).length;
- el.innerHTML=documents.length?'<div class="actions"><button type="button" class="btn" id="reanalyzePendingBtn" onclick="reanalyzePendingDocuments()">Reanalizar pendientes con archivo disponible</button><button type="button" class="btn" id="recoverLegacyBtn" onclick="recoverLegacyDocumentFiles()">Recuperar originales históricos (varios a la vez)</button></div><div class="msg info" role="status">'+documents.length+' documentos · '+done+' creados/vinculados · '+pending+' pendientes de revisión · '+errors+' requieren atención. Subir un documento no crea un movimiento.</div>'+states.map(({d,state})=>`<div class="doc-row" style="border-left:5px solid ${state.color};padding-left:12px"><div><strong>${escapeHtml(d.file_name)}</strong> <span style="display:inline-block;border-radius:7px;padding:3px 8px;font-weight:700;color:${state.color};background:${state.bg}">${state.label}</span><div class="meta">${d.document_date?fmt(parseDate(d.document_date)):''} · ${escapeHtml(d.document_type||'Documento')} · ${d.file_retained&&d.storage_path?'PDF conservado en DOMUS':documentSourceText(d)?'texto conservado en DOMUS · PDF no disponible':'PDF original no conservado'}</div><div class="meta">${escapeHtml(state.detail)}</div></div><div class="actions">${(udocHasReadableReview(d)||d.extracted_data?.udoc_pending_attempt)?`<button type="button" class="btn" onclick="openStoredUdocReview('${d.id}')">${d.extracted_data?.udoc_pending_attempt&&!udocHasReadableReview(d)?"Buscar lectura sin repetir IA":"Revisar lectura IA guardada"}</button>`:''}${canAnalyzeArchivedUdoc(d)&&!udocHasReadableReview(d)&&!d.extracted_data?.udoc_pending_attempt?`<button type="button" class="btn" onclick="openStoredUdocReview('${d.id}',true)">Analizar con IA</button>`:''}${d.extracted_data?.drafts?.length?`<button type="button" class="btn" onclick="openStoredDocumentDraft('${d.id}')">${state.label==='CREADO'?'Ver confirmación':'Revisar propuesta'}</button>`:''}${d.extracted_data?.drafts?.length&&canReanalyzeDocument(d)?`<button type="button" class="btn" id="reanalyze-${d.id}" onclick="reanalyzeArchivedDocument('${d.id}')">Volver a analizar</button>`:''}${d.file_retained&&d.storage_path?`<button class="btn" onclick="openDocument('${String(d.storage_path).replaceAll("'","")}')">Abrir copia</button>`:''}</div></div>`).join(''):'<div class="empty">'+(documentLoadState==='ready'?'Todavía no hay referencias de documentos.':documentLoadState==='error'?'No se pudieron cargar las referencias. Vuelve a intentarlo.':'Cargando referencias de documentos…')+'</div>';
- /* La fecha alternativa permanece vacía hasta que el usuario la indique. */
+function canRequestNewUdocAnalysis(doc){
+ return canAnalyzeArchivedUdoc(doc)&&udocHasReadableReview(doc)&&!doc.extracted_data?.udoc_pending_attempt&&
+  !doc.extracted_data?.drafts?.some(draft=>draft.manual_review_saved);
+}
+function documentArchiveGroup(doc,state){
+ if(state.label==='CREADO'||state.label==='VINCULADO')return 'linked';
+ if(doc.extracted_data?.drafts?.length||udocHasReadableReview(doc)||doc.extracted_data?.udoc_pending_attempt)return 'review';
+ return canAnalyzeArchivedUdoc(doc)||canReanalyzeDocument(doc)?'analysis':'archive';
+}
+function renderDocuments(){
+ const list=document.getElementById('documentsList');
+ if(!list)return;
+ const search=normDocText(document.getElementById('documentSearch')?.value).trim();
+ const filter=document.getElementById('documentFilter')?.value;
+ const states=documents.map(doc=>({doc,state:documentArchiveState(doc)})).filter(({doc,state})=>{
+  const fields=[doc.file_name,doc.document_date,doc.notes,...(doc.extracted_data?.drafts||[]).flatMap(draft=>[draft.concept,draft.counterparty,draft.invoice_number,draft.amount])];
+  return (!filter||filter===documentArchiveGroup(doc,state))&&normDocText(fields.join(' ')).includes(search);
+ });
+ list.replaceChildren();
+ if(documentLoadState!=='ready'){
+  list.textContent=documentLoadState==='error'?'No se pudo cargar el archivo.':'Cargando documentos…';
+  return;
+ }
+ if(!states.length){
+  list.textContent=documents.length?'No hay documentos que coincidan.':'Todavía no hay documentos.';
+  return;
+ }
+ for(const {doc,state} of states){
+  const row=document.createElement('article'),summary=document.createElement('div');
+  row.className='doc-row';
+  const button=(label,action)=>{
+   const control=document.createElement('button');
+   control.type='button';control.className='btn';control.textContent=label;control.onclick=action;
+   return control;
+  };
+  summary.append(button(doc.file_name,()=>showDocumentDetails(doc.id)));
+  const meta=document.createElement('div');
+  meta.className='meta';
+  meta.textContent=[state.label,doc.document_date,doc.extracted_data?.drafts?.[0]?.concept].filter(Boolean).join(' · ');
+  summary.append(meta);
+  const menu=document.createElement('details'),label=document.createElement('summary');
+  label.textContent='Acciones';
+  menu.append(label);
+  if(!doc.deletion_pending&&doc.storage_path)menu.append(button('Ver original',()=>showDocumentOriginal(doc.id)),button('Descargar',()=>showDocumentOriginal(doc.id,true)));
+  if(!doc.deletion_pending&&canReanalyzeDocument(doc))menu.append(button('Releer con OCR',()=>{
+   if(confirm('¿Volver a leer este documento con OCR?'))void reanalyzeArchivedDocument(doc.id);
+  }));
+  if(canRequestNewUdocAnalysis(doc))menu.append(button('Solicitar otro análisis con IA',()=>{
+   if(confirm('¿Solicitar otro análisis del original? UDOC puede devolver la lectura anterior o generar un nuevo consumo si vuelve a analizarlo.'))
+    void openStoredUdocReview(doc.id,true,true,true);
+  }));
+  const remove=button(doc.deletion_pending?'Continuar eliminación':'Eliminar documento',()=>removeArchivedDocument(doc,remove));
+  menu.append(remove);
+  row.append(summary,menu);list.append(row);
+ }
+}
+function showDocumentDetails(id){
+ const doc=documents.find(entry=>entry.id===id&&entry.household_id===household?.id);
+ if(!doc)return;
+ const dialog=document.getElementById('documentDetails');
+ document.getElementById('documentDetailsTitle').textContent=doc.file_name;
+ document.getElementById('documentDetailsState').textContent=documentArchiveState(doc).label;
+ const actions=document.getElementById('documentDetailsActions');
+ actions.replaceChildren();
+ const add=(label,action,primary=false)=>{
+  const button=document.createElement('button');
+  button.type='button';button.className=primary?'btn primary':'btn';button.textContent=label;
+  button.onclick=()=>{dialog.close();action()};
+  actions.append(button);
+ };
+ if(doc.deletion_pending){
+  add('Continuar eliminación',()=>removeArchivedDocument(doc));
+  dialog.showModal();
+  return;
+ }
+ add('Ver original',()=>showDocumentOriginal(id));
+ if(doc.extracted_data?.drafts?.length)add('Revisar movimiento',()=>openStoredDocumentDraft(id),true);
+ if(udocHasReadableReview(doc)||doc.extracted_data?.udoc_pending_attempt)add('Consultar lectura de IA',()=>openStoredUdocReview(id,false,!doc.extracted_data?.drafts?.some(draft=>draft.udoc_review)));
+ else if(canAnalyzeArchivedUdoc(doc))add('Analizar con IA',()=>openStoredUdocReview(id,true,true),!doc.extracted_data?.drafts?.length);
+ else if(canReanalyzeDocument(doc)&&!doc.extracted_data?.drafts?.length)add('Leer con OCR',()=>reanalyzeArchivedDocument(id),true);
+ dialog.showModal();
+}
+const documentRemovals=new Set();
+async function removeArchivedDocument(doc,button){
+ const actor=user?.id,home=household?.id;
+ if(!actor||doc.household_id!==home||documentRemovals.has(doc.id))return;
+ const status=document.getElementById('docProgress');
+ const requireScope=()=>{
+  if(user?.id!==actor||household?.id!==home)throw Error('Cambió la sesión. Vuelve al hogar original para comprobar la eliminación.');
+ };
+ const call=async(p_action,options={})=>{
+  requireScope();
+  const {data,error}=await sb.rpc('domus3_remove_document',{p_document_id:doc.id,p_household_id:home,p_action,...options});
+  requireScope();
+  if(error)throw error;
+  return data;
+ };
+ documentRemovals.add(doc.id);
+ if(button)button.disabled=true;
+ try{
+  const preview=await call('preview');
+  const message=preview.linked
+   ? '¿Eliminar «'+doc.file_name+'» y quitar su vínculo? El movimiento seguirá en Movimientos.'
+   : '¿Eliminar definitivamente «'+doc.file_name+'» del archivo?';
+  if(!confirm(message))return;
+  status.textContent='Eliminando documento…';
+  const prepared=await call('prepare',{p_expected_version:preview.version,p_allow_unlink:preview.linked});
+  const paths=prepared?.paths;
+  if(!Array.isArray(paths)||paths.some(path=>typeof path!=='string'||!path.startsWith(home+'/'+doc.id+'/')))
+   throw Error('No se pudieron comprobar los originales que deben eliminarse.');
+  for(let offset=0;offset<paths.length;offset+=1000){
+   requireScope();
+   const {error}=await sb.storage.from('household-documents').remove(paths.slice(offset,offset+1000));
+   if(error)throw error;
+  }
+  const result=await call('finish');
+  if(result?.deleted!==true)throw Error('No se pudo confirmar la eliminación de la ficha.');
+  documents=documents.filter(entry=>entry.id!==doc.id);
+  renderDocuments();
+  status.textContent='✓ Documento eliminado.'+(preview.linked?' El movimiento sigue registrado.':'');
+ }catch(error){
+  if(user?.id!==actor||household?.id!==home)return;
+  await refreshAll().catch(()=>{});
+  if(user?.id===actor&&household?.id===home)
+   status.textContent='No se confirmó la eliminación: '+friendlyCloudError(error);
+ }finally{
+  documentRemovals.delete(doc.id);
+  if(button)button.disabled=false;
+ }
 }
 let selectedDocumentFiles=[];function selectDocumentFiles(inp){selectedDocumentFiles=[...(inp.files||[])];document.getElementById('docSelectedFile').textContent=selectedDocumentFiles.length?`${selectedDocumentFiles.length} archivo(s): `+selectedDocumentFiles.slice(0,4).map(f=>f.name).join(', ')+(selectedDocumentFiles.length>4?'…':''):'Ningún archivo seleccionado.'}
 async function prepareDocumentCatalogs(){
@@ -1185,9 +1341,9 @@ async function importSelectedDocuments(){
     const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-110)||'documento';
     const storagePath=household.id+'/'+row.id+'/'+safeName;
     const saved=await sb.storage.from('household-documents').upload(storagePath,file,{upsert:false,contentType:file.type||'application/octet-stream'});
-    if(saved.error){console.warn('No se pudo conservar el original',saved.error)}
-    else{await updateRowSafely('documents',row.id,{storage_path:storagePath,file_retained:true,source_kind:'domus_storage'});row.storage_path=storagePath;row.file_retained=true}
-    await analyzeBlob(row,file,{batch:true});processed++;
+    if(saved.error)throw saved.error;
+    await updateRowSafely('documents',row.id,{storage_path:storagePath,file_retained:true,source_kind:'domus_storage',analysis_status:'pending'});
+    processed++;
    }catch(err){
     failures.push(file.name+': '+friendlyCloudError(err));
     if(row?.id){try{await updateRowSafely('documents',row.id,{analysis_status:'error'})}catch(markErr){console.error('No se pudo marcar el documento fallido',markErr)}}
@@ -1195,11 +1351,11 @@ async function importSelectedDocuments(){
   }
   if(!failures.length){selectedDocumentFiles=[];['docFile','docPhoto','docCamera'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('docSelectedFile').textContent='Ningún archivo seleccionado.'}
   else{selectedDocumentFiles=files.filter(f=>failures.some(e=>e.startsWith(f.name+':')));document.getElementById('docSelectedFile').textContent=selectedDocumentFiles.length+' archivo(s) con incidencia. Comprueba el Archivo de referencia antes de volver a subirlos para evitar duplicados.'}
-  document.getElementById('docProgress').textContent=`${processed}/${files.length} documentos leídos; ${skippedDuplicates} posibles duplicados omitidos; ${failures.length} con error. Solo se crean movimientos al confirmar cada propuesta.`+(failures.length?' Fallos: '+failures.join(' | '):'');
+  document.getElementById('docProgress').textContent=`${processed}/${files.length} documentos archivados; ${skippedDuplicates} posibles duplicados omitidos; ${failures.length} con error. Solo se crean movimientos al confirmar cada propuesta.`+(failures.length?' Fallos: '+failures.join(' | '):'');
   await refreshAll();
   pendingDocumentDraftBatches.sort((a,b)=>{const rank=x=>x.drafts.some(d=>d.type==='income')?0:x.drafts.some(d=>['commission','insurance','prefinance_fee'].includes(d.movement_role))?2:1;return rank(a)-rank(b)});
   if(pendingDocumentDraftBatches.length)openNextDocumentDraftBatch();
-  if(failures.length)alert('No se han leído todos los archivos. '+processed+' de '+files.length+' correctos. Revisa el listado de documentos: '+failures.join(' | '));
+  if(failures.length)alert('No se han guardado todos los archivos. '+processed+' de '+files.length+' correctos. Revisa el listado de documentos: '+failures.join(' | '));
  }catch(err){alert(friendlyCloudError(err));document.getElementById('docProgress').textContent='Error: '+friendlyCloudError(err)}
  finally{setBusy(btn,false)}
 }
@@ -1217,33 +1373,41 @@ function udocDocumentRoles(values, type) {
  const identify = role => personFromDocumentText(
   [values['party.'+role+'.name'], values['party.'+role+'.tax_id']].filter(Boolean).join(' '));
  const payment = normDocText(String(values['payment.status'] || '')).trim();
- const status = ['paid','pagado','cobrado'].includes(payment) ? 'done'
+ const method = normDocText(String(values['payment.method'] || '')).trim();
+ const methods = typeof paymentMethods==='undefined'?[]:paymentMethods;
+ const matches = method?methods.filter(entry=>entry.active!==false&&normDocText(entry.name).trim()===method):[];
+ const status = ['paid','pagado','cobrado','received','realizado','completed'].includes(payment) ? 'done'
   : ['unpaid','pending','pendiente','no pagado','no cobrado'].includes(payment) ? 'pending' : null;
  return {
   person_id: type === 'income' ? identify('issuer') : type === 'expense' ? identify('recipient') : null,
   payer_person_id: identify(type === 'income' ? 'collector' : 'payer'),
   status,
+  ...(matches.length===1?{payment_method_id:matches[0].id}:{}),
   actual_date: status === 'done' ? udocDate(values['date.payment']) : null
  };
 }
-function udocDraftFromReview(attempt,values){
+function udocDraftFromReview(attempt,values,{allowIncomplete=false}={}){
  const reading=attempt?.interpretation||{},kind=values['document.kind']||reading.document_type;
  const issuer=values['party.issuer.name'],invoice=values['reference.document'],date=udocDate(values['date.economic']||values['date.issue']),amount=udocMoney(values['total.payable']??values['total.gross']);
-  const requestedType=values['movement.type']||values['economic.type']||reading.economic_type||reading.movement_type||null,type=['income','expense'].includes(requestedType)?requestedType:null;
+  const requestedType=values['movement.type']||values['economic.type']||reading.economic_type||reading.movement_type;
+ const issuingPerson=personFromDocumentText(issuer||''),receivingPerson=personFromDocumentText(values['party.recipient.name']||'');
+ const type=['income','expense'].includes(requestedType)?requestedType:issuingPerson&&!receivingPerson?'income':receivingPerson&&!issuingPerson?'expense':null;
  // Never turn settlements, reimbursements, reservations or supporting documents into a generic invoice.
- if(!['invoice','factura'].includes(String(kind||'').trim().toLowerCase())||!issuer||!invoice||!date||amount===null)return null;
+ if(!['invoice','factura'].includes(String(kind||'').trim().toLowerCase())||(!allowIncomplete&&(!issuer||!invoice||!date||amount===null)))return null;
   const roles=udocDocumentRoles(values,type);
   const field_sources={};
   for(const [field,value] of Object.entries(roles))if(value)field_sources[field]='dato identificado en la lectura del documento';
-  return {type,...roles,concept:String(issuer),counterparty:String(issuer),invoice_number:String(invoice),amount,date,due_date:date,document_date:date,recurrence:'none',source:'udoc_ai_review',movement_role:'standard',expense_scope:null,extraction_quality:'medium',review_required:false,field_sources:{...field_sources,concept:'revisión IA guardada',counterparty:'revisión IA guardada',invoice_number:'revisión IA guardada',amount:'revisión IA guardada',document_date:'revisión IA guardada',type:'revisión IA guardada'},udoc_review:true};
+  const descriptions=Object.entries(values).filter(([path,value])=>/^line\.\d+\.description$/.test(path)&&value).map(([,value])=>String(value));
+ const concept=String(values['movement.concept']||values['document.description']||[...new Set(descriptions)].join(' · ')||issuer||'');
+ return {type,...roles,concept,counterparty:String(issuer||''),invoice_number:String(invoice||''),amount,date,due_date:udocDate(values['date.due']),document_date:date,recurrence:'none',source:'udoc_ai_review',movement_role:'standard',expense_scope:null,extraction_quality:'medium',review_required:false,field_sources:{...field_sources,concept:'revisión IA guardada',counterparty:'revisión IA guardada',invoice_number:'revisión IA guardada',amount:'revisión IA guardada',document_date:'revisión IA guardada',type:'revisión IA guardada'},udoc_review:true};
 }
-function udocDraftsFromReview(attempt,values){
+function udocDraftsFromReview(attempt,values,options){
  const scopes=new Map();for(const [path,value] of Object.entries(values)){
   const match=path.match(/^document\.(\d+)\.(.+)$/);if(!match)continue;
   if(!scopes.has(match[1]))scopes.set(match[1],{});
   const key=match[2]==='reference'?'reference.document':match[2]==='kind'?'document.kind':match[2];scopes.get(match[1])[key]=value;
  }
- if(!scopes.size){const draft=udocDraftFromReview(attempt,values);return draft?[draft]:[];}
+ if(!scopes.size){const draft=udocDraftFromReview(attempt,values,options);return draft?[draft]:[];}
  const common=Object.fromEntries(Object.entries(values).filter(([key])=>key.startsWith('party.')));
  return [...scopes].sort(([a],[b])=>Number(a)-Number(b)).flatMap(([index,sub])=>{
   const fields={...common,...sub},kind=fields['document.kind']||'unknown';
@@ -1260,6 +1424,10 @@ function sameDocumentDraftInvoice(left, right) {
    && (!left.document_date || !right.document_date || left.document_date === right.document_date);
 }
 function retainDocumentFormValues(proposal, previous) {
+ if(previous.manual_review_saved){
+  const {udoc_source_sha256,udoc_interpretation_sha256,udoc_document_index}=proposal;
+  return {...proposal,...previous,udoc_source_sha256,udoc_interpretation_sha256,udoc_document_index};
+ }
  const next={...proposal,field_sources:{...proposal.field_sources}};
  for(const field of ['type','status','person_id','payer_person_id','account_id','category_id','payment_method_id','activity_project_id','expense_scope','actual_date']) {
   if((next[field]==null||next[field]===''||(field==='expense_scope'&&next[field]==='unclassified'))
@@ -1398,7 +1566,7 @@ function udocStoredResult(doc,digest){
 async function udocClaimReading(doc,session){
  if(doc.extracted_data?.udoc_pending_attempt)throw new Error('Hay una lectura anterior sin resultado confirmado. Consulta el Archivo de referencias; no se volverá a llamar a IA automáticamente.');
  await udocVerifyWriter(session);
- const claim={id:crypto.randomUUID(),source_sha256:session.digest,started_at:new Date().toISOString()};
+ const claim={id:crypto.randomUUID(),source_sha256:session.digest,started_at:new Date().toISOString(),...(session.requestNewAnalysis?{requested_again:true}:{})};
  const payload={extracted_data:{...(doc.extracted_data||{}),source_sha256:session.digest,udoc_pending_attempt:claim}};
  const written=await sb.from('documents').update(payload).eq('id',doc.id).eq('household_id',session.home).eq('updated_at',doc.updated_at).select('id,updated_at');udocRequireCurrentReview(session);
  if(written.error||written.data?.length!==1||written.data[0].id!==doc.id||!Number.isFinite(Date.parse(written.data[0].updated_at)))throw new Error('No se confirmó el inicio de la lectura. No se ha llamado a IA; revisa el Archivo de referencias antes de repetir.');
@@ -1432,17 +1600,18 @@ async function udocRecoverReading(session,token){
  if(!response.ok)throw new Error('No se pudo comprobar la lectura guardada en el servidor. No se ha repetido la consulta a IA.');
  return response.json();
 }
-async function saveUdocReview(){
+async function saveUdocReview(options={}){
  const status=document.getElementById('udocReviewStatus'),dialog=document.getElementById('udocReviewDialog'),session=udocReviewSession;
+ const preparing=options.prepareMovement===true;
  if(udocReviewSaving||!session||session.saveBlocked)return;if(!udocReviewIsCurrent(session)){udocCloseStaleReview(session);return}
- udocReviewSaving=true;const button=document.getElementById('udocReviewSaveBtn');button.disabled=true;status.textContent='Guardando revisión…';
+ udocReviewSaving=true;const button=document.getElementById('udocReviewSaveBtn');button.disabled=true;status.textContent=preparing?'Preparando propuesta de movimiento…':'Guardando revisión…';
  try{
   const doc=await udocArchivedDocument(session.file,session);
   udocRequireCurrentReview(session);
   if(session.documentVersion&&doc.updated_at!==session.documentVersion&&!(session.rawSaveUnconfirmed&&JSON.stringify(doc.extracted_data?.udoc_latest_review||null)===session.reviewBaseline)){session.saveBlocked=true;throw new Error('El documento cambió desde que abriste esta revisión. Conserva tus cambios y vuelve a abrirlo desde el Archivo de referencias.');}
   if(doc.household_id!==session.home||typeof doc.updated_at!=='string'||!Number.isFinite(Date.parse(doc.updated_at)))throw new Error('No se puede verificar el hogar o la versión del documento.');
   const history=Array.isArray(doc.extracted_data?.udoc_review_history)?doc.extracted_data.udoc_review_history:[];
-  const attempts=session.interpretations.map((attempt,index)=>{const values=udocFieldsForAttempt(index);return {status:attempt.status||'NEEDS_REVIEW',issues:Array.isArray(attempt.issues)?attempt.issues:[],interpretation:{...attempt.interpretation,fields:(attempt.interpretation?.fields||[]).map(field=>({...field,value:values[field.path]??null}))},corrected_fields:values,drafts:attempt.status==='INVALID_PROPOSAL'?[]:udocDraftsFromReview(attempt,values)};});
+  const attempts=session.interpretations.map((attempt,index)=>{const values=preparing?Object.fromEntries((attempt.interpretation?.fields||[]).map(field=>[field.path,field.value??null])):udocFieldsForAttempt(index);return {status:attempt.status||'NEEDS_REVIEW',issues:Array.isArray(attempt.issues)?attempt.issues:[],interpretation:{...attempt.interpretation,fields:(attempt.interpretation?.fields||[]).map(field=>({...field,value:values[field.path]??null}))},corrected_fields:values,drafts:attempt.status==='INVALID_PROPOSAL'?[]:udocDraftsFromReview(attempt,values,{allowIncomplete:preparing})};});
   const drafts=attempts.flatMap(item=>item.drafts),prior=Array.isArray(doc.extracted_data?.drafts)?doc.extracted_data.drafts:[],{preserved,prepared,confirmed}=udocReviewDraftState(prior,drafts,session.digest,session.interpretationHash);
   const record={saved_at:new Date().toISOString(),source_sha256:session.digest,interpretation_sha256:session.interpretationHash,status:session.result.status,attempts};
   const nextHistory=[...history.filter(item=>item.interpretation_sha256!==session.interpretationHash),record].slice(-20);
@@ -1462,7 +1631,7 @@ async function saveUdocReview(){
   udocClearPending(session);
   if(!udocReviewIsCurrent(session)){udocCloseStaleReview(session);return;}
   status.textContent=confirmed.length?'Revisión guardada. Se conserva el movimiento ya confirmado; no se ha creado otra propuesta económica.':prepared.length?'Revisión guardada. La propuesta queda pendiente de tu confirmación expresa.':'Revisión guardada. Esta lectura no puede crear un movimiento: completa o corrige sus errores en el archivo antes de una propuesta económica.';
-  dialog.close();
+  if(dialog.open||!preparing)dialog.close();
   try{await refreshAll()}catch{if(user?.id===session.owner&&household?.id===session.home)status.textContent='Revisión guardada. No se pudo actualizar la vista; consulta el Archivo de referencias.';return}
   if(user?.id!==session.owner||household?.id!==session.home)return;
   if(prepared.length){const refreshed=documents.find(d=>d.id===doc.id)||{...doc,extracted_data:{...(doc.extracted_data||{}),drafts:[...preserved,...prepared]}};renderDocDrafts(structuredClone(refreshed.extracted_data.drafts),refreshed);}
@@ -1479,6 +1648,7 @@ const udocReviewUrl=(()=>{
  }catch{}
  return null;
 })();
+
 udocReviewButton.hidden=!udocReviewUrl;
 async function readUdocSelection(options={}){
  const status=document.getElementById('udocReviewStatus');
@@ -1496,10 +1666,15 @@ async function readUdocSelection(options={}){
   const {data,error}=await sb.auth.getSession();
   if(error||data.session?.user?.id!==owner||!data.session.access_token||household?.id!==home)throw new Error('La sesión ha cambiado.');
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),byte=>byte.toString(16).padStart(2,'0')).join('');
-  const session={file,owner,home,digest,archivedId:options.archivedId,archivedPath:options.archivedPath,archivedVersion:options.archivedVersion};udocReviewSession=session;
+  const session={file,owner,home,digest,archivedId:options.archivedId,archivedPath:options.archivedPath,archivedVersion:options.archivedVersion,requestNewAnalysis:options.requestNewAnalysis===true};udocReviewSession=session;
   status.textContent='Conservando y verificando el original…';
   let archived=session.archivedId||options.allowProvider===false?await udocArchivedDocument(file,session):await udocEnsureOriginal(file,session),result=udocStoredResult(archived,digest)||udocPendingResult(session),recovered=Boolean(result),serverRecovered=false,rawSaveWarning='';
-  if(!result&&archived.extracted_data?.udoc_pending_attempt){status.textContent='Buscando la lectura ya realizada; sin repetir IA…';result=await udocRecoverReading(session,data.session.access_token);recovered=true;serverRecovered=true;}
+  if(session.requestNewAnalysis){
+   if(!session.archivedId||!canRequestNewUdocAnalysis(archived))throw Error('El documento ya no admite otro análisis. Consulta su lectura conservada.');
+   result=null;
+   recovered=false;
+  }
+  if((!result||archived.extracted_data?.udoc_pending_attempt?.requested_again)&&archived.extracted_data?.udoc_pending_attempt){status.textContent='Buscando la lectura ya realizada; sin repetir IA…';result=await udocRecoverReading(session,data.session.access_token);recovered=true;serverRecovered=true;}
   if(!result){
    if(options.allowProvider===false)throw new Error('No hay una lectura conservada de este original. No se ha llamado a IA.');
    if(session.archivedId&&!canAnalyzeArchivedUdoc(archived))throw new Error('La factura ya está vinculada o dejó de estar disponible para análisis.');
@@ -1518,6 +1693,18 @@ async function readUdocSelection(options={}){
   if(!recovered||serverRecovered){const locallyRetained=udocKeepPending(session,result);try{archived=await udocRetainRaw(archived,session,result);udocClearPending(session);}catch(error){udocRequireCurrentReview(session);rawSaveWarning=error.message+(locallyRetained?' La lectura queda pendiente en este navegador, para este usuario y hogar.':' No se pudo conservar una copia local; no cierres esta ventana.');}}
   const interpretations=result.attempts.filter(attempt=>attempt?.interpretation);
   if(!interpretations.length){status.textContent='UDOC no devolvió una propuesta que se pueda revisar.';return}
+  const interpretationHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(result.attempts)))),byte=>byte.toString(16).padStart(2,'0')).join('');
+  udocRequireCurrentReview(session);
+  udocReviewSession=Object.assign(session,{result,interpretations,interpretationHash,documentVersion:archived.updated_at,reviewBaseline:JSON.stringify(archived.extracted_data?.udoc_latest_review||null),rawSaveUnconfirmed:Boolean(rawSaveWarning)||!udocStoredResult(archived,digest)&&Boolean(udocPendingResult(session))});
+  const canPrepareMovement=options.prepareMovement&&!rawSaveWarning&&interpretations.every(attempt=>{
+   if(attempt.status==='INVALID_PROPOSAL')return false;
+   const values=Object.fromEntries((attempt.interpretation.fields||[]).map(field=>[field.path,field.value??null]));
+   return udocDraftsFromReview(attempt,values,{allowIncomplete:true}).length>0;
+  });
+  if(canPrepareMovement){
+   await saveUdocReview({prepareMovement:true});
+   return;
+  }
   const documentTypes={delivery_note:'Albarán',invoice:'Factura',unknown:'Tipo por confirmar'};
   for(const [index,attempt] of interpretations.entries()){
    const group=document.createElement('fieldset'),legend=document.createElement('legend');group.className='stack';
@@ -1549,9 +1736,6 @@ async function readUdocSelection(options={}){
    for(const issue of new Set([...(reading.warnings||[]),...(reading.contradictions||[]),...(attempt.issues||[])])){const note=document.createElement('p');note.textContent=issue;group.append(note)}
    fields.append(group);
   }
-   const interpretationHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(result.attempts)))),byte=>byte.toString(16).padStart(2,'0')).join('');
-   if(user?.id!==owner||household?.id!==home||selectedDocumentFiles[0]!==file)throw new Error('La sesión o el documento han cambiado.');
-   udocReviewSession=Object.assign(session,{result,interpretations,interpretationHash,documentVersion:archived.updated_at,reviewBaseline:JSON.stringify(archived.extracted_data?.udoc_latest_review||null),rawSaveUnconfirmed:Boolean(rawSaveWarning)||!udocStoredResult(archived,digest)&&Boolean(udocPendingResult(session))});
    document.getElementById('udocReviewSaveBtn').disabled=false;
    status.textContent=rawSaveWarning|| (recovered?'Lectura recuperada del archivo; sin nueva consulta a IA. ':'' )+(interpretations.some(a=>a.status==='INVALID_PROPOSAL')?'Lectura conservada con errores de validación. Debe guardarse y corregirse; permanece bloqueada para crear movimientos.':'Lectura disponible para revisión y guardado.');
   dialog.showModal();
@@ -1559,7 +1743,7 @@ async function readUdocSelection(options={}){
  finally{udocReviewButton.disabled=false}
 }
 udocReviewButton.addEventListener('click',()=>readUdocSelection());
-async function openStoredUdocReview(id,allowProvider=false){
+async function openStoredUdocReview(id,allowProvider=false,prepareMovement=false,requestNewAnalysis=false){
  if(udocArchiveOpening||udocReviewButton.disabled)return;
  const selectedBefore=selectedDocumentFiles,actor=user?.id,home=household?.id,doc=documents.find(d=>d.id===id&&d.household_id===home);
  if(!actor||!home||!doc||!udocReviewUrl||(allowProvider&&!canAnalyzeArchivedUdoc(doc)))return;
@@ -1573,7 +1757,7 @@ async function openStoredUdocReview(id,allowProvider=false){
    throw new Error('La sesión o la selección han cambiado.');
   const file=new File([blob],doc.file_name||'original',{type:doc.mime_type||blob.type||'application/octet-stream'});
   selectDocumentFiles({files:[file]});
-  await readUdocSelection({allowProvider,archivedId:doc.id,archivedPath:doc.storage_path,archivedVersion:doc.updated_at});
+  await readUdocSelection({allowProvider,prepareMovement,requestNewAnalysis,archivedId:doc.id,archivedPath:doc.storage_path,archivedVersion:doc.updated_at});
  }catch(error){
   if(user?.id===actor&&household?.id===home)status.textContent=error.message||'No se pudo recuperar la lectura.';
  }finally{udocArchiveOpening=false;}
@@ -1585,6 +1769,83 @@ document.getElementById('udocReviewDialog').addEventListener('close',()=>{
 });
 document.getElementById('udocReviewSaveBtn').addEventListener('click',saveUdocReview);
 async function getDocumentBlob(d){const {data,error}=await sb.storage.from('household-documents').createSignedUrl(d.storage_path,120);if(error)throw error;const r=await fetch(data.signedUrl);if(!r.ok)throw new Error('No se pudo leer el archivo');return await r.blob()}
+async function showDocumentOriginal(id, downloadOnly=false){
+ const doc=documents.find(entry=>entry.id===id&&entry.household_id===household?.id);
+ const dialog=document.getElementById('documentOriginal');
+ if(!doc||dialog.open)return;
+ const actor=user?.id,home=household?.id;
+ const status=document.getElementById('documentOriginalStatus');
+ const content=document.getElementById('documentOriginalContent');
+ const download=document.getElementById('documentOriginalDownload');
+ const prev=document.getElementById('documentPrevPage'),next=document.getElementById('documentNextPage');
+ const zoomOut=document.getElementById('documentZoomOut'),zoomIn=document.getElementById('documentZoomIn');
+ let url,pdf,closed=false,pageNumber=1,zoom=1,revision=0;
+ const current=()=>!closed&&dialog.open&&user?.id===actor&&household?.id===home;
+ content.replaceChildren();
+ download.hidden=prev.hidden=next.hidden=zoomOut.hidden=zoomIn.hidden=true;
+ status.textContent='Abriendo '+doc.file_name+'…';
+ dialog.addEventListener('close',()=>{
+  closed=true;
+  if(url)URL.revokeObjectURL(url);
+  if(pdf)void pdf.destroy().catch(()=>{});
+  content.replaceChildren();
+  download.removeAttribute('href');
+  prev.onclick=next.onclick=zoomOut.onclick=zoomIn.onclick=null;
+ },{once:true});
+ dialog.showModal();
+ try{
+  if(!doc.storage_path)throw new Error('El archivo no está guardado en DOMUS. Búscalo en Archivos o iCloud.');
+  const blob=await getDocumentBlob(doc);
+  if(!current())return;
+  url=URL.createObjectURL(blob);
+  download.href=url;
+  download.download=doc.file_name;
+  download.hidden=false;
+  if(downloadOnly)download.click();
+  const isPdf=/pdf/i.test(doc.mime_type||blob.type)||/\.pdf$/i.test(doc.file_name);
+  if(isPdf){
+   window.pdfjsLib||=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+   if(!current())return;
+   window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+   pdf=await window.pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
+   if(!current()){if(closed)await pdf.destroy();return}
+  }
+  const image=!isPdf&&/^image\/(?:jpeg|png|gif|webp|bmp|avif)$/i.test(blob.type||doc.mime_type);
+  if(!isPdf&&!image){status.textContent=doc.file_name+' · Disponible para descargar';return}
+  async function render(){
+   const requested=++revision;
+   try{
+    const width=Math.max(1,content.clientWidth)*zoom;
+    if(pdf){
+     const page=await pdf.getPage(pageNumber);
+     const viewport=page.getViewport({scale:width/page.getViewport({scale:1}).width});
+     const canvas=document.createElement('canvas');
+     canvas.width=Math.ceil(viewport.width);
+     canvas.height=Math.ceil(viewport.height);
+     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+     if(!current()||requested!==revision)return;
+     content.replaceChildren(canvas);
+     prev.disabled=pageNumber===1;
+     next.disabled=pageNumber===pdf.numPages;
+    }else{
+     const img=document.createElement('img');
+     img.alt=doc.file_name;
+     img.src=url;
+     img.style.width=width+'px';
+     content.replaceChildren(img);
+    }
+    status.textContent=doc.file_name+(pdf?' · Página '+pageNumber+' de '+pdf.numPages:'');
+   }catch(error){if(current()&&requested===revision)status.textContent='No se pudo mostrar esta página. Puedes descargar el original.'}
+  }
+  prev.hidden=next.hidden=!pdf||pdf.numPages===1;
+  zoomOut.hidden=zoomIn.hidden=false;
+  prev.onclick=()=>{if(pageNumber>1){pageNumber--;void render()}};
+  next.onclick=()=>{if(pageNumber<pdf.numPages){pageNumber++;void render()}};
+  zoomOut.onclick=()=>{zoom=Math.max(1,zoom/1.4);void render()};
+  zoomIn.onclick=()=>{zoom=Math.min(4,zoom*1.4);void render()};
+  await render();
+ }catch(error){if(current())status.textContent=error.message||'No se pudo abrir el archivo.'}
+}
 async function analyzeDocument(id){const d=documents.find(x=>x.id===id);if(!d)return;document.getElementById('docProgress').textContent='Leyendo '+d.file_name+'…';try{await sb.from('documents').update({analysis_status:'processing'}).eq('id',id);const blob=await getDocumentBlob(d);await analyzeBlob(d,blob)}catch(e){await sb.from('documents').update({analysis_status:'error'}).eq('id',id);alert(e.message)}}
 let lastDocumentOcrConfidence=null,lastDocumentOcrMode='';
 async function preprocessImageForOcr(source){
@@ -2246,7 +2507,12 @@ async function analyzeBlob(doc,blob,opts={}){currentDocumentId=doc.id;document.g
 function simplifyDocumentReview(drafts){
  document.getElementById('docNextWithoutSaving').textContent=pendingDocumentDraftBatches.length?'Dejar para después y seguir ('+pendingDocumentDraftBatches.length+')':'Dejar para después';
  document.querySelectorAll('#docDrafts .draft-card').forEach(card=>{
-  const i=Number(card.dataset.draftIndex);
+  const i=Number(card.dataset.draftIndex),draft=drafts[i];
+  card.firstElementChild?.classList.add('hidden');
+  const save=document.createElement('button');
+  save.type='button';save.className='btn';save.textContent='Guardar revisión';
+  save.onclick=()=>saveDocumentMovementReview(save);
+  card.querySelector('[data-create-draft]')?.before(save);
   const grid=card.querySelector('.draft-grid');if(!grid)return;
   const unresolved=unresolvedIncomeReferences(drafts[i]);if(unresolved.length&&drafts[i]?.type==='expense'){const note=document.createElement('p');note.className='msg info';note.textContent='Referencia pendiente de asociar: '+unresolved.join(', ')+'. No hay una factura de ingreso coincidente disponible; no se creará ni vinculará automáticamente.';card.insertBefore(note,grid)}
   const duplicates=duplicateCandidates(drafts[i]);if(duplicates.length){const note=document.createElement('p');note.className='msg info';note.textContent=duplicates.length===1?'Ya existe una factura con este número y emisor compatible: '+duplicates[0].z.concept+'. Revisa el movimiento existente antes de sustituir.':'Hay varios movimientos con esta referencia. Revisión manual necesaria; no se creará otro.';card.insertBefore(note,grid);const create=card.querySelector('button[onclick^="createMovementFromDocument"]');if(create)create.textContent='Revisar duplicado / sustitución'}
@@ -2287,7 +2553,30 @@ function simplifyDocumentReview(drafts){
   roleInput?.addEventListener('change',()=>updateSettlement(false));
   updateSettlement();
   const typeInput=document.getElementById('ddType'+i),updateType=()=>{const income=typeInput?.value==='income',status=document.getElementById('ddStatus'+i);if(status){const done=status.querySelector('option[value="done"]');if(done)done.textContent=income?'Cobrado':'Pagado'}for(const prefix of ['ddRole','ddLinked']){const input=document.getElementById(prefix+i);input?.parentElement?.classList.toggle('hidden',income)}const pref=document.getElementById('ddPref'+i);pref?.closest('.field')?.classList.toggle('hidden',!income);document.getElementById('ddPrefBox'+i)?.classList.toggle('hidden',!income||!pref?.checked)};updateType();typeInput?.addEventListener('change',updateType);
-  for(const [key,message] of Object.entries(drafts[i]?.critical_issues||{})){const prefix={amount:'ddAmount',counterparty:'ddCounterparty',document_date:'ddDate'}[key],input=document.getElementById(prefix+i);if(!input)continue;input.setAttribute('aria-invalid','true');const note=document.createElement('small');note.className='msg error';note.textContent=message;input.parentElement.appendChild(note);const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.id='ddCritical_'+key+i;label.append(check,document.createTextNode(' He comprobado este dato en el documento.'));input.parentElement.appendChild(label)}
+  for(const [key,message] of Object.entries(draft.critical_issues||{})){const prefix={amount:'ddAmount',counterparty:'ddCounterparty',document_date:'ddDate'}[key],input=document.getElementById(prefix+i);if(!input)continue;
+   const note=document.createElement('small');note.setAttribute('aria-live','polite');
+   const label=document.createElement('label'),check=document.createElement('input');
+   check.type='checkbox';check.id='ddCritical_'+key+i;
+   const normalizedValue=()=>input.value.trim();
+   const update=()=>{
+    note.className=check.checked?'msg ok':'msg error';
+    note.textContent=check.checked?'✓ Dato verificado':message;
+    if(check.checked)input.removeAttribute('aria-invalid');
+    else input.setAttribute('aria-invalid','true');
+   };
+   check.checked=draft.verified_fields?.[key]===normalizedValue()&&Boolean(normalizedValue());
+   check.addEventListener('change',()=>{if(!normalizedValue())check.checked=false;update()});
+   input.addEventListener('input',()=>{check.checked=false;update()});
+   input.parentElement.appendChild(note);
+   label.append(check,document.createTextNode(' He comprobado este dato en el documento.'));
+   input.parentElement.appendChild(label);
+   update();
+  }
+  const due=document.getElementById('ddDue'+i)?.closest('.field');
+  const status=document.getElementById('ddStatus'+i);
+  const showDue=()=>{if(due)due.hidden=status.value==='done'&&!document.getElementById('ddDue'+i).value};
+  status?.addEventListener('change',showDue);
+  showDue();
   const primary=['ddType','ddStatus','ddPerson','ddPayer','ddScope','ddAmount','ddDate','ddConcept','ddInvoice'];
   const fields=primary.map(prefix=>document.getElementById(prefix+i)?.closest('.field')).filter(Boolean);
   grid.prepend(...fields);
@@ -2321,18 +2610,84 @@ async function matchDocumentToMovement(i,seriesId,occurrenceDate){
  }catch(error){alert(friendlyCloudError(error))}finally{savingDocumentDraft=false}
 }
 
-function renderDocDrafts(drafts,doc){drafts=consolidateDocumentDrafts(drafts).map(d=>{
- if(!d.udoc_review||d.review_status==='confirmed')return d;
+let documentReviewVersion;
+function renderDocDrafts(drafts,doc){documentReviewVersion=doc.updated_at;drafts=consolidateDocumentDrafts(drafts).map(d=>{
+ if(d.manual_review_saved||!d.udoc_review||d.review_status==='confirmed')return d;
  const proposal={...d,field_sources:{...d.field_sources}};
  if(proposal.expense_scope==='unclassified')proposal.expense_scope=null;
  proposal.person_id=canonicalMovementPersonId(proposal.person_id);
  proposal.payer_person_id=canonicalMovementPersonId(proposal.payer_person_id);
  return applyDocumentRuleDefaults(proposal);
-});currentDocumentId=doc.id;currentDocDrafts=drafts;{const low=drafts.some(d=>d.extraction_quality==='low'),medium=drafts.some(d=>d.extraction_quality==='medium');document.getElementById('docAnalysisInfo').innerHTML=low?`<strong>Lectura poco fiable.</strong> DOMUS no ha podido identificar con seguridad todos los datos de ${escapeHtml(doc.file_name)}. Revisa especialmente comercio, fecha e importe; no se contabiliza nada hasta confirmar.`:medium?`<strong>Lectura parcial.</strong> DOMUS ha identificado varios datos de ${escapeHtml(doc.file_name)}, pero conviene revisarlos antes de crear el movimiento.`:`Lectura correcta de ${escapeHtml(doc.file_name)}. Revisa los datos antes de confirmar; nada se contabiliza automáticamente.`}document.getElementById('docDrafts').innerHTML=drafts.map((d,i)=>d.review_status==='confirmed'?`<div class="msg ok">Propuesta confirmada · ${escapeHtml(d.invoice_number||d.concept||'Documento')}</div>`:`<div class="draft-card" data-draft-index="${i}"><div class="msg ${d.extraction_quality==='low'?'error':d.extraction_quality==='medium'?'info':'ok'}" style="margin-bottom:10px"><strong>Lectura ${d.extraction_quality==='low'?'baja':d.extraction_quality==='medium'?'media':'alta'}</strong>${d.ocr_confidence!=null?' · OCR '+Math.round(d.ocr_confidence)+' %':''}${d.ocr_recovery?' · segunda lectura dirigida':''}${d.transporterp_status?' · motor TransportERP: '+(d.transporterp_status==='interpreted'?'interpretado':'revisión'):''}${d.document_family?' · '+escapeHtml(({onlogist_income:'ONLOGIST ingreso',onlogist_commission:'ONLOGIST comisión',onlogist_insurance:'ONLOGIST seguro',rhd_prefinance:'RHD prefinanciación',fuel:'Combustible',household_issued_invoice:'Factura emitida',bank_debit_proof:'Justificante de cargo'}[d.document_family]||d.document_family)):''}</div><div class="draft-grid"><div class="field"><label for="ddType${i}">Tipo</label><select id="ddType${i}" required aria-describedby="ddTypeError${i}" onchange="checkDocumentMovementType(this, false)">${d.udoc_review&&!d.type?'<option value="" selected>Selecciona ingreso o gasto</option>':''}<option value="expense" ${d.type==='expense'?'selected':''}>Gasto</option><option value="income" ${d.type==='income'?'selected':''}>Ingreso</option></select><p id="ddTypeError${i}" class="msg error" role="alert" hidden>Selecciona Gasto o Ingreso para continuar.</p></div><div class="field"><label for="ddStatus${i}">Estado</label><select id="ddStatus${i}" ${d.udoc_review?'required':''}>${d.udoc_review&&!['done','pending'].includes(d.status)?'<option value="" selected>Selecciona el estado</option>':''}<option value="pending" ${d.status==='pending'||(!d.udoc_review&&d.status!=='done')?'selected':''}>Pendiente</option><option value="done" ${d.status==='done'?'selected':''}>${d.type==='income'?'Cobrado':'Pagado'}</option></select>${d.field_sources?.status?`<small class="muted">Origen: ${escapeHtml(d.field_sources.status)}</small>`:''}</div><div class="field"><label for="ddDate${i}">Fecha del documento</label><input id="ddDate${i}" type="date" value="${d.document_date||(!d.due_date?d.date:'')||''}">${d.field_sources?.document_date?`<small class="muted">Origen: ${escapeHtml(d.field_sources.document_date)}</small>`:''}</div><div class="field"><label for="ddDue${i}">${['commission','insurance'].includes(d.movement_role)?'Fecha prevista de descuento con ingreso asociado':'Vencimiento / fecha prevista de '+(d.type==='income'?'cobro':'pago')}</label><input id="ddDue${i}" type="date" value="${d.due_date||''}">${d.field_sources?.due_date?`<small class="muted">Origen: ${escapeHtml(d.field_sources.due_date)}</small>`:''}<small class="muted">Si está vacío, DOMUS usa la fecha del documento hasta que exista una regla o vencimiento explícito.</small></div><div class="field full"><label for="ddConcept${i}">Concepto</label><input id="ddConcept${i}" value="${escapeHtml(d.concept||'')}">${d.field_sources?.concept?`<small class="muted">Origen: ${escapeHtml(d.field_sources.concept)}</small>`:''}</div><div class="field"><label for="ddInvoice${i}">Nº factura / referencia</label><input id="ddInvoice${i}" value="${escapeHtml(d.invoice_number||'')}">${d.invoice_filename_used?`<small class="muted">${escapeHtml(d.field_sources?.invoice_number||'nombre del archivo')}</small>`:''}${d.invoice_review_required?`<small class="muted">${escapeHtml(d.field_sources?.invoice_number||'Confirma el número original')} · archivo: ${escapeHtml(d.invoice_candidates?.file||'')}</small><label><input id="ddInvoiceReviewed${i}" type="checkbox"> He comprobado el número en el documento.</label>`:''}</div><div class="field"><label for="ddActivity${i}">Actividad / proyecto</label><select id="ddActivity${i}">${newMasterOptions(window.domusLabels?.activities||[],d.activity_project_id)}</select></div><div class="field"><label for="ddTags${i}">Etiquetas</label><select id="ddTags${i}" multiple size="4">${window.DOMUSClassification.labelOptions((window.domusLabels?.tags||[]).filter(x=>x.active!==false),(d.tag_ids||[]).filter(id=>(window.domusLabels?.tags||[]).some(x=>x.id===id&&x.active!==false)))}</select></div><div class="field"><label for="ddCounterpartyId${i}">Tercero del maestro</label><select id="ddCounterpartyId${i}">${newMasterOptions(window.domusCounterparties||[],d.counterparty_id)}</select><button type="button" class="btn" onclick="addCounterparty('ddCounterpartyId${i}','ddCounterparty${i}')">Crear tercero revisado</button></div><div class="field"><label for="ddCounterparty${i}">Cliente / proveedor</label><input id="ddCounterparty${i}" value="${escapeHtml(d.counterparty||'')}">${d.field_sources?.supplier?`<small class="muted">Origen: ${escapeHtml(d.field_sources.supplier)}</small>`:''}</div><div class="field"><label for="ddPayment${i}">Forma de cobro / pago</label><select id="ddPayment${i}">${newMasterOptions(paymentMethods,d.payment_method_id)}</select><small class="muted">${escapeHtml(d.field_sources?.payment_method_id||"Selecciona la forma prevista; no implica que esté cobrado.")}</small></div><div class="field"><label for="ddAmount${i}">Total / importe</label><input id="ddAmount${i}" type="number" step="0.01" value="${d.amount==null?'':Number(d.amount)}">${d.field_sources?.amount?`<small class="muted">Origen: ${escapeHtml(d.field_sources.amount)}</small>`:''}</div><div class="field full"><small>Datos fiscales del documento, solo para revisión. No generan asientos ni recalculan el total. ${d.tax_review?'Desglose fiscal ambiguo o incompleto: revisar manualmente.':''}</small></div><div class="field"><label for="ddCustomer${i}">Destinatario / cliente del documento</label><input id="ddCustomer${i}" value="${escapeHtml(d.customer||'')}"></div><div class="field"><label for="ddRetention${i}">Retención IRPF (€)</label><input id="ddRetention${i}" type="number" step="0.01" value="${escapeHtml(d.retention_amount??'')}"></div><div class="field"><label for="ddRetentionRate${i}">Retención IRPF (%)</label><input id="ddRetentionRate${i}" type="number" step="0.01" value="${escapeHtml(d.retention_rate??'')}"></div>${d.reverse_charge?'<p class="field full">Reverse charge / inversión del sujeto pasivo: sin IVA español desglosado.</p>':''}${documentReviewWarning(d,i)}<div class="field"><label for="ddTaxBase${i}">Base imponible</label><input id="ddTaxBase${i}" type="number" step="0.01" value="${escapeHtml(d.tax_base??'')}"></div><div class="field"><label for="ddVatRate${i}">Tipo IVA (%)</label><input id="ddVatRate${i}" type="number" step="0.01" value="${escapeHtml(d.vat_rate??'')}"></div><div class="field"><label for="ddVatAmount${i}">Cuota IVA</label><input id="ddVatAmount${i}" type="number" step="0.01" value="${escapeHtml(d.vat_amount??'')}"></div><div class="field"><label for="ddPerson${i}">De quién es</label><select id="ddPerson${i}">${newMasterOptions(people,d.person_id)}</select>${d.field_sources?.person_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.person_id)}</small>`:''}</div><div class="field"><label for="ddPayer${i}">Quién paga/cobra</label><select id="ddPayer${i}">${newMasterOptions(people,d.payer_person_id)}</select>${d.field_sources?.payer_person_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.payer_person_id)}</small>`:''}</div><div class="field"><label for="ddAccount${i}">Cuenta bancaria o caja</label><select id="ddAccount${i}">${["onlogist_insurance","onlogist_commission"].includes(d.document_family)?newMasterOptions(accounts,d.account_id).replace(/Sin especificar/,"Sin cargo bancario · compensación en liquidación"):newMasterOptions(accounts,d.account_id)}</select>${d.field_sources?.account_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.account_id)}</small>`:''}</div><div class="field"><label for="ddCategory${i}">Categoría</label><select id="ddCategory${i}">${newMasterOptions(categories,d.category_id)}</select>${d.field_sources?.category_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.category_id)}</small>`:''}</div><div class="field"><label for="ddScope${i}">Ámbito</label><select id="ddScope${i}"><option value="">Sin especificar</option><option value="domestic" ${d.expense_scope==='domestic'?'selected':''}>Doméstico</option><option value="business" ${d.expense_scope==='business'?'selected':''}>Actividad económica</option><option value="mixed" ${d.expense_scope==='mixed'?'selected':''}>Mixto</option></select></div><div class="field"><label for="ddRole${i}">Clase si es gasto</label><select id="ddRole${i}"><option value="standard">Normal</option><option value="commission">Comisión</option><option value="insurance">Seguro</option><option value="prefinance_fee">Coste prefinanciación</option></select></div><div class="field full"><label for="ddLinked${i}">${["onlogist_commission","onlogist_insurance"].includes(d.document_family)?"Autofactura ONLOGIST asociada":"Facturas de ingreso asociadas (si procede)"}</label><select id="ddLinked${i}" multiple size="4">${documentIncomeOptions(d).map(x=>`<option value="${x.id}" ${draftLinkedIncomeIds(d).includes(x.id)?'selected':''}>${escapeHtml(x.invoice_number||x.concept)} · ${euro(x.amount)}</option>`).join('')}</select></div><div class="field full"><label><input id="ddPref${i}" type="checkbox" ${d.prefinanceable?'checked':''} onchange="toggleDocPref(${i})"> Ingreso prefinanciable</label></div><div id="ddPrefBox${i}" class="pref-box hidden"><div class="mini-grid"><div class="field"><label>Coste si se prefinancia</label><input value="4,9% del bruto" readonly></div><div class="field"><label for="ddPrefFrom${i}">Disponible desde</label><input id="ddPrefFrom${i}" type="date" value="${d.prefinance_available_from||d.date||''}"></div></div></div></div>${(()=>{const bm=bestPendingMatch(d);return bm?`<div class="msg info" style="margin-top:10px">Posible movimiento ya existente: <strong>${escapeHtml(bm.concept)}</strong> · ${euro(bm.amount)} <button class="btn" onclick="matchDocumentToMovement(${i},'${bm.id}','${originalDateOf(bm)}')">Vincular sin duplicar</button></div>`:''})()}<div class="actions" style="margin-top:10px"><button class="btn primary" data-create-draft="${i}" onclick="createMovementFromDocument(${i},this)" ${d.review_required?'disabled':''}>Crear movimiento</button></div></div>`).join('');document.getElementById('docAnalysisModal').classList.add('show');window.DOMUSRuleUI?.docs?.(drafts);simplifyDocumentReview(drafts);const modal=document.getElementById('docAnalysisModal');modal.scrollTop=0;const box=modal.querySelector('.modal-box');if(box)box.scrollTop=0}
+});currentDocumentId=doc.id;currentDocDrafts=drafts;{const low=drafts.some(d=>d.extraction_quality==='low'),medium=drafts.some(d=>d.extraction_quality==='medium');document.getElementById('docAnalysisInfo').innerHTML=low?`<strong>Lectura poco fiable.</strong> DOMUS no ha podido identificar con seguridad todos los datos de ${escapeHtml(doc.file_name)}. Revisa especialmente comercio, fecha e importe; no se contabiliza nada hasta confirmar.`:medium?`<strong>Lectura parcial.</strong> DOMUS ha identificado varios datos de ${escapeHtml(doc.file_name)}, pero conviene revisarlos antes de crear el movimiento.`:`Lectura correcta de ${escapeHtml(doc.file_name)}. Revisa los datos antes de confirmar; nada se contabiliza automáticamente.`}document.getElementById('docDrafts').innerHTML=drafts.map((d,i)=>d.review_status==='confirmed'?`<div class="msg ok">Propuesta confirmada · ${escapeHtml(d.invoice_number||d.concept||'Documento')}</div>`:`<div class="draft-card" data-draft-index="${i}"><div class="msg ${d.extraction_quality==='low'?'error':d.extraction_quality==='medium'?'info':'ok'}" style="margin-bottom:10px"><strong>Lectura ${d.extraction_quality==='low'?'baja':d.extraction_quality==='medium'?'media':'alta'}</strong>${d.ocr_confidence!=null?' · OCR '+Math.round(d.ocr_confidence)+' %':''}${d.ocr_recovery?' · segunda lectura dirigida':''}${d.transporterp_status?' · motor TransportERP: '+(d.transporterp_status==='interpreted'?'interpretado':'revisión'):''}${d.document_family?' · '+escapeHtml(({onlogist_income:'ONLOGIST ingreso',onlogist_commission:'ONLOGIST comisión',onlogist_insurance:'ONLOGIST seguro',rhd_prefinance:'RHD prefinanciación',fuel:'Combustible',household_issued_invoice:'Factura emitida',bank_debit_proof:'Justificante de cargo'}[d.document_family]||d.document_family)):''}</div><div class="draft-grid"><div class="field"><label for="ddType${i}">Tipo</label><select id="ddType${i}" required aria-describedby="ddTypeError${i}" onchange="checkDocumentMovementType(this, false)">${d.udoc_review&&!d.type?'<option value="" selected>Selecciona ingreso o gasto</option>':''}<option value="expense" ${d.type==='expense'?'selected':''}>Gasto</option><option value="income" ${d.type==='income'?'selected':''}>Ingreso</option></select><p id="ddTypeError${i}" class="msg error" role="alert" hidden>Selecciona Gasto o Ingreso para continuar.</p></div><div class="field"><label for="ddStatus${i}">Estado</label><select id="ddStatus${i}" ${d.udoc_review?'required':''}>${d.udoc_review&&!['done','pending'].includes(d.status)?'<option value="" selected>Selecciona el estado</option>':''}<option value="pending" ${d.status==='pending'||(!d.udoc_review&&d.status!=='done')?'selected':''}>Pendiente</option><option value="done" ${d.status==='done'?'selected':''}>${d.type==='income'?'Cobrado':'Pagado'}</option></select>${d.field_sources?.status?`<small class="muted">Origen: ${escapeHtml(d.field_sources.status)}</small>`:''}</div><div class="field"><label for="ddDate${i}">Fecha del documento</label><input id="ddDate${i}" type="date" value="${d.document_date||(!d.due_date?d.date:'')||''}">${d.field_sources?.document_date?`<small class="muted">Origen: ${escapeHtml(d.field_sources.document_date)}</small>`:''}</div><div class="field"><label for="ddDue${i}">${['commission','insurance'].includes(d.movement_role)?'Fecha prevista de descuento con ingreso asociado':'Vencimiento / fecha prevista de '+(d.type==='income'?'cobro':'pago')}</label><input id="ddDue${i}" type="date" value="${d.due_date||''}">${d.field_sources?.due_date?`<small class="muted">Origen: ${escapeHtml(d.field_sources.due_date)}</small>`:''}<small class="muted">Si está vacío, DOMUS usa la fecha del documento hasta que exista una regla o vencimiento explícito.</small></div><div class="field full"><label for="ddConcept${i}">Concepto</label><input id="ddConcept${i}" value="${escapeHtml(d.concept||'')}">${d.field_sources?.concept?`<small class="muted">Origen: ${escapeHtml(d.field_sources.concept)}</small>`:''}</div><div class="field"><label for="ddInvoice${i}">Nº factura / referencia</label><input id="ddInvoice${i}" value="${escapeHtml(d.invoice_number||'')}">${d.invoice_filename_used?`<small class="muted">${escapeHtml(d.field_sources?.invoice_number||'nombre del archivo')}</small>`:''}${d.invoice_review_required?`<small class="muted">${escapeHtml(d.field_sources?.invoice_number||'Confirma el número original')} · archivo: ${escapeHtml(d.invoice_candidates?.file||'')}</small><label><input id="ddInvoiceReviewed${i}" type="checkbox"> He comprobado el número en el documento.</label>`:''}</div><div class="field"><label for="ddActivity${i}">Actividad / proyecto</label><select id="ddActivity${i}">${newMasterOptions(window.domusLabels?.activities||[],d.activity_project_id)}</select></div><div class="field"><label for="ddTags${i}">Etiquetas</label><select id="ddTags${i}" multiple size="4">${window.DOMUSClassification.labelOptions((window.domusLabels?.tags||[]).filter(x=>x.active!==false),(d.tag_ids||[]).filter(id=>(window.domusLabels?.tags||[]).some(x=>x.id===id&&x.active!==false)))}</select></div><div class="field"><label for="ddCounterpartyId${i}">Tercero del maestro</label><select id="ddCounterpartyId${i}">${newMasterOptions(window.domusCounterparties||[],d.counterparty_id)}</select><button type="button" class="btn" onclick="addCounterparty('ddCounterpartyId${i}','ddCounterparty${i}')">Crear tercero revisado</button></div><div class="field"><label for="ddCounterparty${i}">Cliente / proveedor</label><input id="ddCounterparty${i}" value="${escapeHtml(d.counterparty||'')}">${d.field_sources?.supplier?`<small class="muted">Origen: ${escapeHtml(d.field_sources.supplier)}</small>`:''}</div><div class="field"><label for="ddPayment${i}">Forma de cobro / pago</label><select id="ddPayment${i}">${newMasterOptions(paymentMethods,d.payment_method_id)}</select><small class="muted">${escapeHtml(d.field_sources?.payment_method_id||"Selecciona la forma prevista; no implica que esté cobrado.")}</small></div><div class="field"><label for="ddAmount${i}">Total / importe</label><input id="ddAmount${i}" type="number" step="0.01" value="${d.amount==null?'':Number(d.amount)}">${d.field_sources?.amount?`<small class="muted">Origen: ${escapeHtml(d.field_sources.amount)}</small>`:''}</div><div class="field full"><small>Datos fiscales del documento, solo para revisión. No generan asientos ni recalculan el total. ${d.tax_review?'Desglose fiscal ambiguo o incompleto: revisar manualmente.':''}</small></div><div class="field"><label for="ddCustomer${i}">Destinatario / cliente del documento</label><input id="ddCustomer${i}" value="${escapeHtml(d.customer||'')}"></div><div class="field"><label for="ddRetention${i}">Retención IRPF (€)</label><input id="ddRetention${i}" type="number" step="0.01" value="${escapeHtml(d.retention_amount??'')}"></div><div class="field"><label for="ddRetentionRate${i}">Retención IRPF (%)</label><input id="ddRetentionRate${i}" type="number" step="0.01" value="${escapeHtml(d.retention_rate??'')}"></div>${d.reverse_charge?'<p class="field full">Reverse charge / inversión del sujeto pasivo: sin IVA español desglosado.</p>':''}${documentReviewWarning(d,i)}<div class="field"><label for="ddTaxBase${i}">Base imponible</label><input id="ddTaxBase${i}" type="number" step="0.01" value="${escapeHtml(d.tax_base??'')}"></div><div class="field"><label for="ddVatRate${i}">Tipo IVA (%)</label><input id="ddVatRate${i}" type="number" step="0.01" value="${escapeHtml(d.vat_rate??'')}"></div><div class="field"><label for="ddVatAmount${i}">Cuota IVA</label><input id="ddVatAmount${i}" type="number" step="0.01" value="${escapeHtml(d.vat_amount??'')}"></div><div class="field"><label for="ddPerson${i}">De quién es</label><select id="ddPerson${i}">${newMasterOptions(people,d.person_id)}</select>${d.field_sources?.person_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.person_id)}</small>`:''}</div><div class="field"><label for="ddPayer${i}">Quién paga/cobra</label><select id="ddPayer${i}">${newMasterOptions(people,d.payer_person_id)}</select>${d.field_sources?.payer_person_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.payer_person_id)}</small>`:''}</div><div class="field"><label for="ddAccount${i}">Cuenta bancaria o caja</label><select id="ddAccount${i}">${["onlogist_insurance","onlogist_commission"].includes(d.document_family)?newMasterOptions(accounts,d.account_id).replace(/Sin especificar/,"Sin cargo bancario · compensación en liquidación"):newMasterOptions(accounts,d.account_id)}</select>${d.field_sources?.account_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.account_id)}</small>`:''}</div><div class="field"><label for="ddCategory${i}">Categoría</label><select id="ddCategory${i}">${newMasterOptions(categories,d.category_id)}</select>${d.field_sources?.category_id?`<small class="muted">Origen: ${escapeHtml(d.field_sources.category_id)}</small>`:''}</div><div class="field"><label for="ddScope${i}">Ámbito</label><select id="ddScope${i}"><option value="">Sin especificar</option><option value="domestic" ${d.expense_scope==='domestic'?'selected':''}>Doméstico</option><option value="business" ${d.expense_scope==='business'?'selected':''}>Actividad económica</option><option value="mixed" ${d.expense_scope==='mixed'?'selected':''}>Mixto</option></select></div><div class="field"><label for="ddRole${i}">Clase si es gasto</label><select id="ddRole${i}"><option value="standard">Normal</option><option value="commission">Comisión</option><option value="insurance">Seguro</option><option value="prefinance_fee">Coste prefinanciación</option></select></div><div class="field full"><label for="ddLinked${i}">${["onlogist_commission","onlogist_insurance"].includes(d.document_family)?"Autofactura ONLOGIST asociada":"Facturas de ingreso asociadas (si procede)"}</label><select id="ddLinked${i}" multiple size="4">${documentIncomeOptions(d).map(x=>`<option value="${x.id}" ${draftLinkedIncomeIds(d).includes(x.id)?'selected':''}>${escapeHtml(x.invoice_number||x.concept)} · ${euro(x.amount)}</option>`).join('')}</select></div><div class="field full"><label><input id="ddPref${i}" type="checkbox" ${d.prefinanceable?'checked':''} onchange="toggleDocPref(${i})"> Ingreso prefinanciable</label></div><div id="ddPrefBox${i}" class="pref-box hidden"><div class="mini-grid"><div class="field"><label>Coste si se prefinancia</label><input value="4,9% del bruto" readonly></div><div class="field"><label for="ddPrefFrom${i}">Disponible desde</label><input id="ddPrefFrom${i}" type="date" value="${d.prefinance_available_from||d.date||''}"></div></div></div></div>${(()=>{const bm=bestPendingMatch(d);return bm?`<div class="msg info" style="margin-top:10px">Posible movimiento ya existente: <strong>${escapeHtml(bm.concept)}</strong> · ${euro(bm.amount)} <button class="btn" onclick="matchDocumentToMovement(${i},'${bm.id}','${originalDateOf(bm)}')">Vincular sin duplicar</button></div>`:''})()}<div class="actions" style="margin-top:10px"><button class="btn primary" data-create-draft="${i}" onclick="createMovementFromDocument(${i},this)" ${d.review_required?'disabled':''}>Confirmar movimiento</button></div></div>`).join('');document.getElementById('docAnalysisModal').classList.add('show');window.DOMUSRuleUI?.docs?.(drafts);simplifyDocumentReview(drafts);document.getElementById('documentReviewNotice').textContent='';const modal=document.getElementById('docAnalysisModal');modal.scrollTop=0;const box=modal.querySelector('.modal-box');if(box)box.scrollTop=0}
 function toggleDocPref(i){document.getElementById('ddPrefBox'+i)?.classList.toggle('hidden',!document.getElementById('ddPref'+i)?.checked)}
-function closeDocAnalysis(){openNextDocumentDraftBatch()}
+function closeDocAnalysis(){if(!savingDocumentDraft)openNextDocumentDraftBatch()}
 function reviewOpenDocumentDrafts(){document.querySelectorAll('#docDrafts .draft-card').forEach(card=>reviewDocumentDraft(Number(card.dataset.draftIndex)))}
-function reviewDocumentDraft(i){const d=currentDocDrafts[i];if(!d)return;const value=id=>document.getElementById(id+i)?.value||'',number=id=>value(id)===''?null:Number(value(id));Object.assign(d,{prefinanceable:value('ddType')==='income'&&!!document.getElementById('ddPref'+i)?.checked,prefinance_available_from:value('ddPrefFrom')||null,reviewed_linked_income_ids:[...(document.getElementById('ddLinked'+i)?.selectedOptions||[])].map(o=>o.value),document_date:value('ddDate')||d.document_date||d.date||null,due_date:value('ddDue')||null,date:value('ddDue')||value('ddDate'),concept:value('ddConcept').trim(),invoice_number:value('ddInvoice').trim(),counterparty:value('ddCounterparty').trim()||null,counterparty_id:value('ddCounterpartyId')||null,activity_project_id:value('ddActivity')||null,tag_ids:[...(document.getElementById('ddTags'+i)?.selectedOptions||[])].map(x=>x.value),amount:number('ddAmount'),movement_role:value('ddRole')||'standard',tax_base:number('ddTaxBase'),vat_rate:number('ddVatRate'),vat_amount:number('ddVatAmount'),retention_amount:number('ddRetention'),retention_rate:number('ddRetentionRate'),customer:value('ddCustomer').trim(),type:value('ddType'),status:value('ddStatus')||'pending',person_id:value('ddPerson')||null,payer_person_id:value('ddPayer')||null,account_id:value('ddAccount')||null,payment_method_id:value('ddPayment')||null,category_id:value('ddCategory')||null,expense_scope:value('ddScope')||null,...globalThis.window?.DOMUSRuleUI?.extraDocumentFields?.(i)});}
+function reviewDocumentDraft(i){const d=currentDocDrafts[i];if(!d)return;const value=id=>document.getElementById(id+i)?.value||'',number=id=>value(id)===''?null:Number(value(id));Object.assign(d,{prefinanceable:value('ddType')==='income'&&!!document.getElementById('ddPref'+i)?.checked,prefinance_available_from:value('ddPrefFrom')||null,reviewed_linked_income_ids:[...(document.getElementById('ddLinked'+i)?.selectedOptions||[])].map(o=>o.value),document_date:value('ddDate')||null,due_date:value('ddDue')||null,date:value('ddDue')||value('ddDate'),concept:value('ddConcept').trim(),invoice_number:value('ddInvoice').trim(),counterparty:value('ddCounterparty').trim()||null,counterparty_id:value('ddCounterpartyId')||null,activity_project_id:value('ddActivity')||null,tag_ids:[...(document.getElementById('ddTags'+i)?.selectedOptions||[])].map(x=>x.value),amount:number('ddAmount'),movement_role:value('ddRole')||'standard',tax_base:number('ddTaxBase'),vat_rate:number('ddVatRate'),vat_amount:number('ddVatAmount'),retention_amount:number('ddRetention'),retention_rate:number('ddRetentionRate'),customer:value('ddCustomer').trim(),type:value('ddType'),status:value('ddStatus')||null,person_id:value('ddPerson')||null,payer_person_id:value('ddPayer')||null,account_id:value('ddAccount')||null,payment_method_id:value('ddPayment')||null,category_id:value('ddCategory')||null,expense_scope:value('ddScope')||null,...globalThis.window?.DOMUSRuleUI?.extraDocumentFields?.(i)});}
+async function saveDocumentMovementReview(button){
+ if(savingDocumentDraft)return;
+ const doc=documents.find(entry=>entry.id===currentDocumentId&&entry.household_id===household?.id);
+ const notice=document.getElementById('documentReviewNotice');
+ if(!doc?.updated_at||!documentReviewVersion){notice.textContent='Vuelve a abrir el documento desde el archivo para guardar.';return}
+ const actor=user?.id,home=household.id,editing=currentDocDrafts;
+ savingDocumentDraft=true;
+ button.disabled=true;
+ notice.textContent='Guardando revisión…';
+ try{
+  reviewOpenDocumentDrafts();
+  const drafts=editing.map((draft,i)=>{
+   if(draft.review_status==='confirmed')return draft;
+   const verified_fields={};
+   for(const [key,prefix] of Object.entries({amount:'ddAmount',counterparty:'ddCounterparty',document_date:'ddDate'})){
+    if(document.getElementById('ddCritical_'+key+i)?.checked)verified_fields[key]=document.getElementById(prefix+i).value.trim();
+   }
+   return {...draft,manual_review_saved:true,verified_fields};
+  });
+  const {data,error}=await sb.from('documents').update({extracted_data:{...doc.extracted_data,drafts}})
+   .eq('household_id',home).eq('id',doc.id).eq('updated_at',documentReviewVersion).select('*').single();
+  if(error||!data)throw Error('No se confirmó el guardado. El documento pudo cambiar. Compruébalo en el archivo antes de repetir.');
+  if(user?.id!==actor||household?.id!==home)return;
+  documents=documents.map(entry=>entry.id===doc.id?data:entry);
+  if(currentDocDrafts===editing){currentDocDrafts=drafts;documentReviewVersion=data.updated_at;notice.textContent='✓ Revisión guardada.'}
+  renderDocuments();
+ }catch(error){if(currentDocDrafts===editing)notice.textContent=error.message;}
+ finally{savingDocumentDraft=false;button.disabled=false}
+}
+function focusInvalidDocumentField(input,message){
+ const notice=document.getElementById('documentReviewNotice');
+ notice.textContent=message;
+ input?.setAttribute('aria-invalid','true');
+ const details=input?.closest('details');
+ if(details)details.open=true;
+ input?.scrollIntoView({block:'center'});
+ input?.focus({preventScroll:true});
+}
+function validateDocumentMovement(i){
+ const field=prefix=>document.getElementById(prefix+i);
+ const required=[
+  ['ddStatus',input=>['pending','done'].includes(input.value),'Selecciona el estado del movimiento.'],
+  ['ddAmount',input=>Number(input.value)>0&&input.validity.valid,'Indica un importe positivo con dos decimales como máximo.'],
+  ['ddDate',input=>Boolean(udocDate(input.value)),'Indica la fecha del documento.'],
+  ['ddConcept',input=>Boolean(input.value.trim()),'Indica el concepto.']
+ ];
+ for(const [prefix,valid,message] of required){
+  const input=field(prefix);
+  if(!valid(input)){focusInvalidDocumentField(input,message);return false}
+  input.removeAttribute('aria-invalid');
+ }
+ for(const [key,prefix] of Object.entries({amount:'ddAmount',document_date:'ddDate',counterparty:'ddCounterparty'})){
+  const check=field('ddCritical_'+key);
+  if(check&&!check.checked&&(key!=='counterparty'||field(prefix).value.trim())){
+   focusInvalidDocumentField(check,'Comprueba «'+field(prefix).labels[0].textContent+'» en el original.');
+   return false;
+  }
+ }
+ const invoice=field('ddInvoiceReviewed');
+ if(invoice&&!invoice.checked&&field('ddInvoice').value.trim()){
+  focusInvalidDocumentField(invoice,'Comprueba el número de factura en el original.');
+  return false;
+ }
+ return true;
+}
 function checkDocumentMovementType(field, showError = true) {
  const valid = ['income','expense'].includes(field.value);
  const error = document.getElementById(field.getAttribute('aria-describedby'));
@@ -2346,7 +2701,7 @@ function checkDocumentMovementType(field, showError = true) {
  }
  return valid;
 }
-async function createMovementFromDocument(i,button=null){if(savingDocumentDraft||currentDocDrafts[i]?.review_status==='confirmed'){domusActionFeedback('La creación ya está en curso o el documento está confirmado.','info');return;}if(!checkDocumentMovementType(document.getElementById('ddType'+i)))return;const stateInput=document.getElementById('ddStatus'+i);if(stateInput?.required&&!stateInput.value){stateInput.scrollIntoView({block:'center'});stateInput.reportValidity();return;}savingDocumentDraft=true;const btn=button||document.querySelector('[data-create-draft="'+i+'"]');if(btn){btn.disabled=true;btn.dataset.originalLabel=btn.textContent;btn.textContent='⟳ Creando…';btn.classList.add('domus-syncing');}domusActionFeedback('Creando movimiento…','info',15000);let creationConfirmed=false;try{for(const key of Object.keys(currentDocDrafts[i]?.critical_issues||{})){if(!document.getElementById('ddCritical_'+key+i)?.checked)return alert('Comprueba los datos señalados en el documento antes de confirmar.')}if(currentDocDrafts[i]?.invoice_review_required&&!document.getElementById('ddInvoiceReviewed'+i)?.checked)return alert('Comprueba y confirma el número original de factura.');if(currentDocDrafts[i]?.review_required)return alert('Esta liquidación necesita revisión; no se puede crear una factura simple.');reviewOpenDocumentDrafts();const type=document.getElementById('ddType'+i).value,status=document.getElementById('ddStatus'+i)?.value||'pending',documentDate=document.getElementById('ddDate'+i).value,dueDate=document.getElementById('ddDue'+i)?.value||'',date=dueDate||documentDate,concept=document.getElementById('ddConcept'+i).value.trim(),invoice_number=document.getElementById('ddInvoice'+i).value.trim()||null,counterparty=document.getElementById('ddCounterparty'+i).value.trim()||null,amount=Number(document.getElementById('ddAmount'+i).value),person_id=document.getElementById('ddPerson'+i).value||null,payer_person_id=document.getElementById('ddPayer'+i).value||null,account_id=document.getElementById('ddAccount'+i).value||null,category_id=document.getElementById('ddCategory'+i).value||null,expense_scope=document.getElementById('ddScope'+i).value||null,movement_role=type==='expense'?document.getElementById('ddRole'+i).value:'standard',prefinanceable=type==='income'&&!!document.getElementById('ddPref'+i)?.checked,prefFrom=document.getElementById('ddPrefFrom'+i)?.value||null;if(!documentDate||!concept||!amount)return alert('Confirma fecha del documento, concepto e importe.');const cands=duplicateCandidates({date,amount,concept,invoice_number,counterparty}),exact=cands.filter(x=>x.exactInvoice);if(exact.length>1)return alert('Hay más de un movimiento con ese mismo nº de factura. Revísalos antes de continuar.');const payload={...window.DOMUSRuleUI?.reviewFields?.('doc'+i),household_id:household.id,type,concept,invoice_number,counterparty,...window.DOMUSClassification.counterpartyFields(document.getElementById('ddCounterpartyId'+i)?.value),...window.DOMUSClassification.labelFields(document.getElementById('ddActivity'+i)?.value,[...(document.getElementById('ddTags'+i)?.selectedOptions||[])].map(x=>x.value)),movement_role,amount,start_date:date,person_id,payer_person_id,account_id,category_id,payment_method_id:document.getElementById('ddPayment'+i)?.value||null,expense_scope,business_percentage:expense_scope==='mixed'?50:null,income_source_type:type==='income'?'variable':'habitual',source:'document',transport_number:draftTransportReference(currentDocDrafts[i]),prefinanceable,prefinance_fee_type:prefinanceable?'percentage':null,prefinance_fee_value:prefinanceable?4.9:null,prefinance_available_from:prefinanceable?prefFrom:null,updated_by:user.id,...window.DOMUSRuleUI?.extraDocumentFields?.(i)};if(exact.length){const existing=exact[0].z;if(!confirm(`Ya existe ${existing.invoice_number||'esa factura'} · ${existing.concept} · ${euro(existing.amount)}.\n\n¿Actualizar ese movimiento con los datos que acabas de revisar?\n\nAceptar = sustituir/actualizar · Cancelar = no guardar`))return;try{await updateSeriesSafely(existing.id,documentReplacementPayload(existing,payload));if(type==='expense'&&movement_role!=='standard'){for(const incomeId of [...document.getElementById('ddLinked'+i).selectedOptions].map(o=>o.value))await insertMovementLink(incomeId,existing.id,movement_role)}await autoLinkDocumentRelations(existing.id,currentDocDrafts[i]);await insertDocumentLinkSafely(currentDocumentId,existing.id);await completeDocumentDraft(i,existing.id);creationConfirmed=true;domusActionFeedback('Movimiento actualizado y documento vinculado.','ok',5000);continueDocumentDraftReview('Movimiento actualizado y documento vinculado.');await refreshAll();return}catch(err){return alert(friendlyCloudError(err))}}if(cands.length)return alert('Ya existe un movimiento con ese número de factura, pero falta confirmar el emisor. Revísalo desde Editar movimiento; no se creará un duplicado.');if(!duplicateWarning(cands))return;try{const data=await insertSeriesSafely({...payload,recurrence:payload.recurrence||'none',created_by:user.id});if(type==='expense'&&movement_role!=='standard'){const linked=[...document.getElementById('ddLinked'+i).selectedOptions].map(o=>o.value);for(const incomeId of linked)await insertMovementLink(incomeId,data.id,movement_role)}await autoLinkDocumentRelations(data.id,currentDocDrafts[i]);await upsertState({series_id:data.id,occurrence_date:date,status,actual_date:status==='done'?(document.getElementById('ddActualDate'+i)?.value||date):null,document_date:documentDate,updated_by:user.id});await insertDocumentLinkSafely(currentDocumentId,data.id);await completeDocumentDraft(i,data.id,date);creationConfirmed=true;domusActionFeedback('Movimiento creado y documento vinculado.','ok',5000);continueDocumentDraftReview('Movimiento creado y vinculado al documento.');await refreshAll()}catch(err){domusActionFeedback('No se pudo confirmar el guardado: '+friendlyCloudError(err),'error',7000);alert(friendlyCloudError(err))}}finally{savingDocumentDraft=false;if(btn){btn.disabled=creationConfirmed;btn.classList.remove('domus-syncing');btn.textContent=creationConfirmed?'✓ Guardado':(btn.dataset.originalLabel||'Crear movimiento');}if(!creationConfirmed)domusActionFeedback('Operación terminada sin confirmación de guardado. Revisa el aviso antes de reintentar.','error',5500);}}
+async function createMovementFromDocument(i,button=null){if(savingDocumentDraft||currentDocDrafts[i]?.review_status==='confirmed'){domusActionFeedback('La creación ya está en curso o el documento está confirmado.','info');return;}if(!checkDocumentMovementType(document.getElementById('ddType'+i)))return;if(!validateDocumentMovement(i))return;savingDocumentDraft=true;const btn=button||document.querySelector('[data-create-draft="'+i+'"]');if(btn){btn.disabled=true;btn.dataset.originalLabel=btn.textContent;btn.textContent='⟳ Creando…';btn.classList.add('domus-syncing');}domusActionFeedback('Creando movimiento…','info',15000);let creationConfirmed=false;try{if(currentDocDrafts[i]?.review_required)return alert('Esta liquidación necesita revisión; no se puede crear una factura simple.');reviewOpenDocumentDrafts();const type=document.getElementById('ddType'+i).value,status=document.getElementById('ddStatus'+i)?.value||'pending',documentDate=document.getElementById('ddDate'+i).value,dueDate=document.getElementById('ddDue'+i)?.value||'',date=dueDate||documentDate,concept=document.getElementById('ddConcept'+i).value.trim(),invoice_number=document.getElementById('ddInvoice'+i).value.trim()||null,counterparty=document.getElementById('ddCounterparty'+i).value.trim()||null,amount=Number(document.getElementById('ddAmount'+i).value),person_id=document.getElementById('ddPerson'+i).value||null,payer_person_id=document.getElementById('ddPayer'+i).value||null,account_id=document.getElementById('ddAccount'+i).value||null,category_id=document.getElementById('ddCategory'+i).value||null,expense_scope=document.getElementById('ddScope'+i).value||null,movement_role=type==='expense'?document.getElementById('ddRole'+i).value:'standard',prefinanceable=type==='income'&&!!document.getElementById('ddPref'+i)?.checked,prefFrom=document.getElementById('ddPrefFrom'+i)?.value||null;if(!documentDate||!concept||!amount)return alert('Confirma fecha del documento, concepto e importe.');const cands=duplicateCandidates({date,amount,concept,invoice_number,counterparty}),exact=cands.filter(x=>x.exactInvoice);if(exact.length>1)return alert('Hay más de un movimiento con ese mismo nº de factura. Revísalos antes de continuar.');const payload={...window.DOMUSRuleUI?.reviewFields?.('doc'+i),household_id:household.id,type,concept,invoice_number,counterparty,...window.DOMUSClassification.counterpartyFields(document.getElementById('ddCounterpartyId'+i)?.value),...window.DOMUSClassification.labelFields(document.getElementById('ddActivity'+i)?.value,[...(document.getElementById('ddTags'+i)?.selectedOptions||[])].map(x=>x.value)),movement_role,amount,start_date:date,person_id,payer_person_id,account_id,category_id,payment_method_id:document.getElementById('ddPayment'+i)?.value||null,expense_scope,business_percentage:expense_scope==='mixed'?50:null,income_source_type:type==='income'?'variable':'habitual',source:'document',transport_number:draftTransportReference(currentDocDrafts[i]),prefinanceable,prefinance_fee_type:prefinanceable?'percentage':null,prefinance_fee_value:prefinanceable?4.9:null,prefinance_available_from:prefinanceable?prefFrom:null,updated_by:user.id,...window.DOMUSRuleUI?.extraDocumentFields?.(i)};if(exact.length){const existing=exact[0].z;if(!confirm(`Ya existe ${existing.invoice_number||'esa factura'} · ${existing.concept} · ${euro(existing.amount)}.\n\n¿Actualizar ese movimiento con los datos que acabas de revisar?\n\nAceptar = sustituir/actualizar · Cancelar = no guardar`))return;try{await updateSeriesSafely(existing.id,documentReplacementPayload(existing,payload));if(type==='expense'&&movement_role!=='standard'){for(const incomeId of [...document.getElementById('ddLinked'+i).selectedOptions].map(o=>o.value))await insertMovementLink(incomeId,existing.id,movement_role)}await autoLinkDocumentRelations(existing.id,currentDocDrafts[i]);await insertDocumentLinkSafely(currentDocumentId,existing.id);await completeDocumentDraft(i,existing.id);creationConfirmed=true;domusActionFeedback('Movimiento actualizado y documento vinculado.','ok',5000);continueDocumentDraftReview('Movimiento actualizado y documento vinculado.');await refreshAll();return}catch(err){return alert(friendlyCloudError(err))}}if(cands.length)return alert('Ya existe un movimiento con ese número de factura, pero falta confirmar el emisor. Revísalo desde Editar movimiento; no se creará un duplicado.');if(!duplicateWarning(cands))return;try{const data=await insertSeriesSafely({...payload,recurrence:payload.recurrence||'none',created_by:user.id});if(type==='expense'&&movement_role!=='standard'){const linked=[...document.getElementById('ddLinked'+i).selectedOptions].map(o=>o.value);for(const incomeId of linked)await insertMovementLink(incomeId,data.id,movement_role)}await autoLinkDocumentRelations(data.id,currentDocDrafts[i]);await upsertState({series_id:data.id,occurrence_date:date,status,actual_date:status==='done'?(document.getElementById('ddActualDate'+i)?.value||date):null,document_date:documentDate,updated_by:user.id});await insertDocumentLinkSafely(currentDocumentId,data.id);await completeDocumentDraft(i,data.id,date);creationConfirmed=true;domusActionFeedback('Movimiento creado y documento vinculado.','ok',5000);continueDocumentDraftReview('Movimiento creado y vinculado al documento.');await refreshAll()}catch(err){domusActionFeedback('No se pudo confirmar el guardado: '+friendlyCloudError(err),'error',7000);alert(friendlyCloudError(err))}}finally{savingDocumentDraft=false;if(btn){btn.disabled=creationConfirmed;btn.classList.remove('domus-syncing');btn.textContent=creationConfirmed?'✓ Guardado':(btn.dataset.originalLabel||'Crear movimiento');}if(!creationConfirmed)domusActionFeedback('Operación terminada sin confirmación de guardado. Revisa el aviso antes de reintentar.','error',5500);}}
 async function openDocument(path){if(!path)return alert('DOMUS solo conserva el nombre de este archivo. Abre el original desde iCloud/Archivos.');const {data,error}=await sb.storage.from('household-documents').createSignedUrl(path,120);if(error)return alert(error.message);window.open(data.signedUrl,'_blank','noopener')}
 
 
@@ -2701,7 +3056,7 @@ const bottomMoreBtn=document.getElementById('bottomMoreBtn'),bottomMore=document
 if(bottomMoreBtn&&bottomMore){bottomMoreBtn.onclick=()=>{const opening=bottomMore.classList.contains('hidden');bottomMore.classList.toggle('hidden',!opening);bottomMoreBtn.setAttribute('aria-expanded',String(opening))};document.addEventListener('click',event=>{if(!bottomMore.contains(event.target)&&!bottomMoreBtn.contains(event.target)){bottomMore.classList.add('hidden');bottomMoreBtn.setAttribute('aria-expanded','false')}})}
 bindMovementControls();window.addEventListener('focus',()=>{if(user&&household){if(navigator.onLine)refreshAll();else updateSyncBadge()}});
 
-const APP_BUILD='30191';
+const APP_BUILD='30195';
 async function registerAppWorker(){
   if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || !new URL('.',location.href).pathname.endsWith('/domus-3/')) return;
   try{
