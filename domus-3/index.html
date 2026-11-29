@@ -278,7 +278,7 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 
 <div id="appScreen" class="shell hidden">
 <aside>
-  <div class="brand">DOMUS · 3.0.0-rc.1.149 · Build 30193<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
+  <div class="brand">DOMUS · 3.0.0-rc.1.150 · Build 30194<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
   <nav class="app-nav">
     <span class="nav-group">Día a día</span>
     <button data-view="dashboard" class="active"><span class="nav-icon">⌂</span><span>Inicio</span></button>
@@ -1047,7 +1047,7 @@ function documentSourceText(d){
 }
 function canReanalyzeDocument(d){
  const drafts=Array.isArray(d?.extracted_data?.drafts)?d.extracted_data.drafts:[];
- return !d?.extracted_data?.drafts?.some(x=>x.manual_review_saved)&&!d?.extracted_data?.udoc_pending_attempt&&!d?.extracted_data?.udoc_raw_result&&!d?.extracted_data?.udoc_latest_review&&!drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id)&&!!(d?.storage_path||documentSourceText(d));
+ return !d?.deletion_pending&&!d?.extracted_data?.drafts?.some(x=>x.manual_review_saved)&&!d?.extracted_data?.udoc_pending_attempt&&!d?.extracted_data?.udoc_raw_result&&!d?.extracted_data?.udoc_latest_review&&!drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id)&&!!(d?.storage_path||documentSourceText(d));
 }
 async function rereadArchivedDocument(d,opts={}){
  if(!canReanalyzeDocument(d))throw new Error('No hay una fuente conservada para releer este documento o ya existen movimientos confirmados.');
@@ -1123,6 +1123,7 @@ async function reanalyzePendingDocuments(){
 }
 function openStoredDocumentDraft(id){const doc=documents.find(d=>d.id===id);if(!doc?.extracted_data?.drafts?.length)return;pendingDocumentDraftBatches=[];renderDocDrafts(structuredClone(doc.extracted_data.drafts),doc)}
 function documentArchiveState(d){
+ if(d.deletion_pending)return {label:"ELIMINACIÓN PENDIENTE"};
  const drafts=Array.isArray(d.extracted_data?.drafts)?d.extracted_data.drafts:[];
  const confirmed=drafts.filter(x=>x.review_status==='confirmed'&&x.confirmed_series_id&&series.some(m=>m.id===x.confirmed_series_id));
  const missing=drafts.filter(x=>x.review_status==='confirmed'&&(!x.confirmed_series_id||!series.some(m=>m.id===x.confirmed_series_id)));
@@ -1142,7 +1143,7 @@ function documentArchiveState(d){
 }
 function canAnalyzeArchivedUdoc(d){
  const drafts=Array.isArray(d?.extracted_data?.drafts)?d.extracted_data.drafts:[];
- return Boolean(udocReviewUrl&&d?.file_retained&&d.storage_path&&
+ return Boolean(udocReviewUrl&&!d?.deletion_pending&&d?.file_retained&&d.storage_path&&
   ['invoice','ticket','receipt','proof','other','unknown'].includes(d.document_type)&&
   !d.series_id&&d.analysis_status!=='confirmed'&&
   !drafts.some(x=>x.review_status==='confirmed'||x.confirmed_series_id));
@@ -1186,10 +1187,12 @@ function renderDocuments(){
   const menu=document.createElement('details'),label=document.createElement('summary');
   label.textContent='Acciones';
   menu.append(label);
-  if(doc.storage_path)menu.append(button('Ver original',()=>showDocumentOriginal(doc.id)),button('Descargar',()=>showDocumentOriginal(doc.id,true)));
-  if(canReanalyzeDocument(doc))menu.append(button('Releer con OCR',()=>{
+  if(!doc.deletion_pending&&doc.storage_path)menu.append(button('Ver original',()=>showDocumentOriginal(doc.id)),button('Descargar',()=>showDocumentOriginal(doc.id,true)));
+  if(!doc.deletion_pending&&canReanalyzeDocument(doc))menu.append(button('Releer con OCR',()=>{
    if(confirm('¿Volver a leer este documento con OCR?'))void reanalyzeArchivedDocument(doc.id);
   }));
+  const remove=button(doc.deletion_pending?'Continuar eliminación':'Eliminar documento',()=>removeArchivedDocument(doc,remove));
+  menu.append(remove);
   row.append(summary,menu);list.append(row);
  }
 }
@@ -1207,12 +1210,65 @@ function showDocumentDetails(id){
   button.onclick=()=>{dialog.close();action()};
   actions.append(button);
  };
+ if(doc.deletion_pending){
+  add('Continuar eliminación',()=>removeArchivedDocument(doc));
+  dialog.showModal();
+  return;
+ }
  add('Ver original',()=>showDocumentOriginal(id));
  if(doc.extracted_data?.drafts?.length)add('Revisar movimiento',()=>openStoredDocumentDraft(id),true);
  if(udocHasReadableReview(doc)||doc.extracted_data?.udoc_pending_attempt)add('Consultar lectura de IA',()=>openStoredUdocReview(id,false,!doc.extracted_data?.drafts?.some(draft=>draft.udoc_review)));
  else if(canAnalyzeArchivedUdoc(doc))add('Analizar con IA',()=>openStoredUdocReview(id,true,true),!doc.extracted_data?.drafts?.length);
  else if(canReanalyzeDocument(doc)&&!doc.extracted_data?.drafts?.length)add('Leer con OCR',()=>reanalyzeArchivedDocument(id),true);
  dialog.showModal();
+}
+const documentRemovals=new Set();
+async function removeArchivedDocument(doc,button){
+ const actor=user?.id,home=household?.id;
+ if(!actor||doc.household_id!==home||documentRemovals.has(doc.id))return;
+ const status=document.getElementById('docProgress');
+ const requireScope=()=>{
+  if(user?.id!==actor||household?.id!==home)throw Error('Cambió la sesión. Vuelve al hogar original para comprobar la eliminación.');
+ };
+ const call=async(p_action,options={})=>{
+  requireScope();
+  const {data,error}=await sb.rpc('domus3_remove_document',{p_document_id:doc.id,p_household_id:home,p_action,...options});
+  requireScope();
+  if(error)throw error;
+  return data;
+ };
+ documentRemovals.add(doc.id);
+ if(button)button.disabled=true;
+ try{
+  const preview=await call('preview');
+  const message=preview.linked
+   ? '¿Eliminar «'+doc.file_name+'» y quitar su vínculo? El movimiento seguirá en Movimientos.'
+   : '¿Eliminar definitivamente «'+doc.file_name+'» del archivo?';
+  if(!confirm(message))return;
+  status.textContent='Eliminando documento…';
+  const prepared=await call('prepare',{p_expected_version:preview.version,p_allow_unlink:preview.linked});
+  const paths=prepared?.paths;
+  if(!Array.isArray(paths)||paths.some(path=>typeof path!=='string'||!path.startsWith(home+'/'+doc.id+'/')))
+   throw Error('No se pudieron comprobar los originales que deben eliminarse.');
+  for(let offset=0;offset<paths.length;offset+=1000){
+   requireScope();
+   const {error}=await sb.storage.from('household-documents').remove(paths.slice(offset,offset+1000));
+   if(error)throw error;
+  }
+  const result=await call('finish');
+  if(result?.deleted!==true)throw Error('No se pudo confirmar la eliminación de la ficha.');
+  documents=documents.filter(entry=>entry.id!==doc.id);
+  renderDocuments();
+  status.textContent='✓ Documento eliminado.'+(preview.linked?' El movimiento sigue registrado.':'');
+ }catch(error){
+  if(user?.id!==actor||household?.id!==home)return;
+  await refreshAll().catch(()=>{});
+  if(user?.id===actor&&household?.id===home)
+   status.textContent='No se confirmó la eliminación: '+friendlyCloudError(error);
+ }finally{
+  documentRemovals.delete(doc.id);
+  if(button)button.disabled=false;
+ }
 }
 let selectedDocumentFiles=[];function selectDocumentFiles(inp){selectedDocumentFiles=[...(inp.files||[])];document.getElementById('docSelectedFile').textContent=selectedDocumentFiles.length?`${selectedDocumentFiles.length} archivo(s): `+selectedDocumentFiles.slice(0,4).map(f=>f.name).join(', ')+(selectedDocumentFiles.length>4?'…':''):'Ningún archivo seleccionado.'}
 async function prepareDocumentCatalogs(){
@@ -2987,7 +3043,7 @@ const bottomMoreBtn=document.getElementById('bottomMoreBtn'),bottomMore=document
 if(bottomMoreBtn&&bottomMore){bottomMoreBtn.onclick=()=>{const opening=bottomMore.classList.contains('hidden');bottomMore.classList.toggle('hidden',!opening);bottomMoreBtn.setAttribute('aria-expanded',String(opening))};document.addEventListener('click',event=>{if(!bottomMore.contains(event.target)&&!bottomMoreBtn.contains(event.target)){bottomMore.classList.add('hidden');bottomMoreBtn.setAttribute('aria-expanded','false')}})}
 bindMovementControls();window.addEventListener('focus',()=>{if(user&&household){if(navigator.onLine)refreshAll();else updateSyncBadge()}});
 
-const APP_BUILD='30193';
+const APP_BUILD='30194';
 async function registerAppWorker(){
   if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || !new URL('.',location.href).pathname.endsWith('/domus-3/')) return;
   try{

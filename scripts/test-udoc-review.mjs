@@ -136,6 +136,62 @@ try{
   await page.evaluate(()=>localStorage.clear());await boot();await page.evaluate(()=>{fixtureNoArchiveSeed=true;const originalFetch=window.fetch;window.fetch=async(...args)=>{const response=await originalFetch(...args);if(String(args[0]).endsWith('/review')){await response.json();throw Error('Synthetic response lost');}return response;};});
   const beforeLost=reviewRequests,beforeRecovery=recoveryRequests;await page.setInputFiles('#docFile',{name:'lost-response.txt',mimeType:'text/plain',buffer:Buffer.from('lost response protocol source')});await page.click('#udocReviewBtn');await page.waitForFunction(()=>!document.getElementById('udocReviewBtn').disabled);assert.equal(reviewRequests,beforeLost+1);assert.equal(await page.evaluate(()=>Boolean(documents[0].extracted_data.udoc_pending_attempt)),true);
   await boot();await page.evaluate(()=>renderDocuments());await page.locator('#documentsList article button').first().click();await page.getByRole('button',{name:'Consultar lectura de IA',exact:true}).click();await page.locator('#docAnalysisModal.show').waitFor();assert.equal(reviewRequests,beforeLost+1);assert.equal(recoveryRequests,beforeRecovery+1);assert.equal(await page.evaluate(()=>documents[0].extracted_data.udoc_pending_attempt),null);assert.equal(await page.evaluate(()=>series.length),0);
+  await page.evaluate(()=>localStorage.clear());
+  await boot();
+  async function installRemovalFixture(create=false){
+   await page.evaluate(createRows=>{
+    if(createRows){
+     series=[{id:'movement-a',concept:'Movimiento de prueba'}];
+     documents=[{id:'doc-remove',household_id:'home-a',file_name:'vinculado.pdf',series_id:'movement-a',storage_path:'home-a/doc-remove/vinculado.pdf'},{id:'doc-plain',household_id:'home-a',file_name:'sin-vinculo.pdf'}];
+     persistFixture();
+    }
+    window.removalRejectStorage=createRows;
+    sb.rpc=async(name,args)=>{
+     if(name!=='domus3_remove_document'||args.p_household_id!=='home-a')throw Error('Ámbito de eliminación incorrecto');
+     const doc=documents.find(item=>item.id===args.p_document_id);
+     if(args.p_action==='preview')return {data:{linked:Boolean(doc.series_id),version:'2026-11-29'}};
+     if(args.p_action==='prepare'){
+      if(doc.series_id&&!args.p_allow_unlink)throw Error('Falta confirmar vínculo');
+      doc.deletion_pending=true;persistFixture();
+      return {data:{paths:doc.storage_path?[doc.storage_path]:[]}};
+     }
+     if(!doc.deletion_pending||doc.storage_path)throw Error('Original pendiente');
+     documents=documents.filter(item=>item!==doc);persistFixture();
+     return {data:{deleted:true}};
+    };
+    sb.storage.from=()=>({remove:async(paths)=>{
+     if(removalRejectStorage)return {error:Error('Fallo de almacenamiento de prueba')};
+     const doc=documents.find(item=>item.storage_path===paths[0]);
+     if(!doc?.deletion_pending)throw Error('Eliminación sin confirmar');
+     doc.storage_path=null;persistFixture();
+     return {data:[]};
+    }});
+    renderDocuments();
+   },create);
+  }
+  async function removeFromArchive(file,accept){
+   const row=page.locator('#documentsList article').filter({hasText:file});
+   await row.locator('details').evaluate(node=>node.open=true);
+   page.once('dialog',async dialog=>{
+    if(file==='vinculado.pdf')assert.match(dialog.message(),/El movimiento seguirá/);
+    await (accept?dialog.accept():dialog.dismiss());
+   });
+   await row.getByRole('button',{name:/Eliminar documento|Continuar eliminación/}).click();
+  }
+  await installRemovalFixture(true);
+  await removeFromArchive('vinculado.pdf',false);
+  assert.equal(await page.evaluate(()=>documents[0].deletion_pending),undefined);
+  await removeFromArchive('vinculado.pdf',true);
+  await page.getByText(/No se confirmó la eliminación: Fallo de almacenamiento de prueba/).waitFor();
+  await boot();
+  await installRemovalFixture();
+  await removeFromArchive('vinculado.pdf',true);
+  await page.getByText(/Documento eliminado. El movimiento sigue registrado/).waitFor();
+  await removeFromArchive('sin-vinculo.pdf',true);
+  await page.getByText('Todavía no hay documentos.').waitFor();
+  await boot();
+  assert.deepEqual(await page.evaluate(()=>[documents.length,series.map(row=>row.id)]),[0,['movement-a']]);
+  console.log(`PASS ${width}px: confirmación, fallo de almacenamiento, reanudación tras recargar y conservación del movimiento`);
   assert.deepEqual(errors,[]);console.log(`PASS ${width}px: real UDOC edit/save/create/confirm/reload/reopen, fingerprint rename, no duplicate, stale revision, household switch and lost-response recovery without generation`);await page.close();
  }
 }finally{await browser?.close();await new Promise(done=>server.close(done));}
