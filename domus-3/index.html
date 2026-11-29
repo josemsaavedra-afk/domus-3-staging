@@ -278,7 +278,7 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 
 <div id="appScreen" class="shell hidden">
 <aside>
-  <div class="brand">DOMUS · 3.0.0-rc.1.148 · Build 30192<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
+  <div class="brand">DOMUS · 3.0.0-rc.1.149 · Build 30193<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
   <nav class="app-nav">
     <span class="nav-group">Día a día</span>
     <button data-view="dashboard" class="active"><span class="nav-icon">⌂</span><span>Inicio</span></button>
@@ -1209,8 +1209,8 @@ function showDocumentDetails(id){
  };
  add('Ver original',()=>showDocumentOriginal(id));
  if(doc.extracted_data?.drafts?.length)add('Revisar movimiento',()=>openStoredDocumentDraft(id),true);
- if(udocHasReadableReview(doc)||doc.extracted_data?.udoc_pending_attempt)add('Consultar lectura de IA',()=>openStoredUdocReview(id));
- else if(canAnalyzeArchivedUdoc(doc))add('Analizar con IA',()=>openStoredUdocReview(id,true),!doc.extracted_data?.drafts?.length);
+ if(udocHasReadableReview(doc)||doc.extracted_data?.udoc_pending_attempt)add('Consultar lectura de IA',()=>openStoredUdocReview(id,false,!doc.extracted_data?.drafts?.some(draft=>draft.udoc_review)));
+ else if(canAnalyzeArchivedUdoc(doc))add('Analizar con IA',()=>openStoredUdocReview(id,true,true),!doc.extracted_data?.drafts?.length);
  else if(canReanalyzeDocument(doc)&&!doc.extracted_data?.drafts?.length)add('Leer con OCR',()=>reanalyzeArchivedDocument(id),true);
  dialog.showModal();
 }
@@ -1309,35 +1309,41 @@ function udocDocumentRoles(values, type) {
  const identify = role => personFromDocumentText(
   [values['party.'+role+'.name'], values['party.'+role+'.tax_id']].filter(Boolean).join(' '));
  const payment = normDocText(String(values['payment.status'] || '')).trim();
- const status = ['paid','pagado','cobrado'].includes(payment) ? 'done'
+ const method = normDocText(String(values['payment.method'] || '')).trim();
+ const methods = typeof paymentMethods==='undefined'?[]:paymentMethods;
+ const matches = method?methods.filter(entry=>entry.active!==false&&normDocText(entry.name).trim()===method):[];
+ const status = ['paid','pagado','cobrado','received','realizado','completed'].includes(payment) ? 'done'
   : ['unpaid','pending','pendiente','no pagado','no cobrado'].includes(payment) ? 'pending' : null;
  return {
   person_id: type === 'income' ? identify('issuer') : type === 'expense' ? identify('recipient') : null,
   payer_person_id: identify(type === 'income' ? 'collector' : 'payer'),
   status,
+  ...(matches.length===1?{payment_method_id:matches[0].id}:{}),
   actual_date: status === 'done' ? udocDate(values['date.payment']) : null
  };
 }
-function udocDraftFromReview(attempt,values){
+function udocDraftFromReview(attempt,values,{allowIncomplete=false}={}){
  const reading=attempt?.interpretation||{},kind=values['document.kind']||reading.document_type;
  const issuer=values['party.issuer.name'],invoice=values['reference.document'],date=udocDate(values['date.economic']||values['date.issue']),amount=udocMoney(values['total.payable']??values['total.gross']);
-  const requestedType=values['movement.type']||values['economic.type']||reading.economic_type||reading.movement_type||null,type=['income','expense'].includes(requestedType)?requestedType:null;
+  const requestedType=values['movement.type']||values['economic.type']||reading.economic_type||reading.movement_type;
+ const issuingPerson=personFromDocumentText(issuer||''),receivingPerson=personFromDocumentText(values['party.recipient.name']||'');
+ const type=['income','expense'].includes(requestedType)?requestedType:issuingPerson&&!receivingPerson?'income':receivingPerson&&!issuingPerson?'expense':null;
  // Never turn settlements, reimbursements, reservations or supporting documents into a generic invoice.
- if(!['invoice','factura'].includes(String(kind||'').trim().toLowerCase())||!issuer||!invoice||!date||amount===null)return null;
+ if(!['invoice','factura'].includes(String(kind||'').trim().toLowerCase())||(!allowIncomplete&&(!issuer||!invoice||!date||amount===null)))return null;
   const roles=udocDocumentRoles(values,type);
   const field_sources={};
   for(const [field,value] of Object.entries(roles))if(value)field_sources[field]='dato identificado en la lectura del documento';
   const descriptions=Object.entries(values).filter(([path,value])=>/^line\.\d+\.description$/.test(path)&&value).map(([,value])=>String(value));
- const concept=String(values['movement.concept']||values['document.description']||[...new Set(descriptions)].join(' · ')||issuer);
- return {type,...roles,concept,counterparty:String(issuer),invoice_number:String(invoice),amount,date,due_date:date,document_date:date,recurrence:'none',source:'udoc_ai_review',movement_role:'standard',expense_scope:null,extraction_quality:'medium',review_required:false,field_sources:{...field_sources,concept:'revisión IA guardada',counterparty:'revisión IA guardada',invoice_number:'revisión IA guardada',amount:'revisión IA guardada',document_date:'revisión IA guardada',type:'revisión IA guardada'},udoc_review:true};
+ const concept=String(values['movement.concept']||values['document.description']||[...new Set(descriptions)].join(' · ')||issuer||'');
+ return {type,...roles,concept,counterparty:String(issuer||''),invoice_number:String(invoice||''),amount,date,due_date:udocDate(values['date.due']),document_date:date,recurrence:'none',source:'udoc_ai_review',movement_role:'standard',expense_scope:null,extraction_quality:'medium',review_required:false,field_sources:{...field_sources,concept:'revisión IA guardada',counterparty:'revisión IA guardada',invoice_number:'revisión IA guardada',amount:'revisión IA guardada',document_date:'revisión IA guardada',type:'revisión IA guardada'},udoc_review:true};
 }
-function udocDraftsFromReview(attempt,values){
+function udocDraftsFromReview(attempt,values,options){
  const scopes=new Map();for(const [path,value] of Object.entries(values)){
   const match=path.match(/^document\.(\d+)\.(.+)$/);if(!match)continue;
   if(!scopes.has(match[1]))scopes.set(match[1],{});
   const key=match[2]==='reference'?'reference.document':match[2]==='kind'?'document.kind':match[2];scopes.get(match[1])[key]=value;
  }
- if(!scopes.size){const draft=udocDraftFromReview(attempt,values);return draft?[draft]:[];}
+ if(!scopes.size){const draft=udocDraftFromReview(attempt,values,options);return draft?[draft]:[];}
  const common=Object.fromEntries(Object.entries(values).filter(([key])=>key.startsWith('party.')));
  return [...scopes].sort(([a],[b])=>Number(a)-Number(b)).flatMap(([index,sub])=>{
   const fields={...common,...sub},kind=fields['document.kind']||'unknown';
@@ -1530,17 +1536,18 @@ async function udocRecoverReading(session,token){
  if(!response.ok)throw new Error('No se pudo comprobar la lectura guardada en el servidor. No se ha repetido la consulta a IA.');
  return response.json();
 }
-async function saveUdocReview(){
+async function saveUdocReview(options={}){
  const status=document.getElementById('udocReviewStatus'),dialog=document.getElementById('udocReviewDialog'),session=udocReviewSession;
+ const preparing=options.prepareMovement===true;
  if(udocReviewSaving||!session||session.saveBlocked)return;if(!udocReviewIsCurrent(session)){udocCloseStaleReview(session);return}
- udocReviewSaving=true;const button=document.getElementById('udocReviewSaveBtn');button.disabled=true;status.textContent='Guardando revisión…';
+ udocReviewSaving=true;const button=document.getElementById('udocReviewSaveBtn');button.disabled=true;status.textContent=preparing?'Preparando propuesta de movimiento…':'Guardando revisión…';
  try{
   const doc=await udocArchivedDocument(session.file,session);
   udocRequireCurrentReview(session);
   if(session.documentVersion&&doc.updated_at!==session.documentVersion&&!(session.rawSaveUnconfirmed&&JSON.stringify(doc.extracted_data?.udoc_latest_review||null)===session.reviewBaseline)){session.saveBlocked=true;throw new Error('El documento cambió desde que abriste esta revisión. Conserva tus cambios y vuelve a abrirlo desde el Archivo de referencias.');}
   if(doc.household_id!==session.home||typeof doc.updated_at!=='string'||!Number.isFinite(Date.parse(doc.updated_at)))throw new Error('No se puede verificar el hogar o la versión del documento.');
   const history=Array.isArray(doc.extracted_data?.udoc_review_history)?doc.extracted_data.udoc_review_history:[];
-  const attempts=session.interpretations.map((attempt,index)=>{const values=udocFieldsForAttempt(index);return {status:attempt.status||'NEEDS_REVIEW',issues:Array.isArray(attempt.issues)?attempt.issues:[],interpretation:{...attempt.interpretation,fields:(attempt.interpretation?.fields||[]).map(field=>({...field,value:values[field.path]??null}))},corrected_fields:values,drafts:attempt.status==='INVALID_PROPOSAL'?[]:udocDraftsFromReview(attempt,values)};});
+  const attempts=session.interpretations.map((attempt,index)=>{const values=preparing?Object.fromEntries((attempt.interpretation?.fields||[]).map(field=>[field.path,field.value??null])):udocFieldsForAttempt(index);return {status:attempt.status||'NEEDS_REVIEW',issues:Array.isArray(attempt.issues)?attempt.issues:[],interpretation:{...attempt.interpretation,fields:(attempt.interpretation?.fields||[]).map(field=>({...field,value:values[field.path]??null}))},corrected_fields:values,drafts:attempt.status==='INVALID_PROPOSAL'?[]:udocDraftsFromReview(attempt,values,{allowIncomplete:preparing})};});
   const drafts=attempts.flatMap(item=>item.drafts),prior=Array.isArray(doc.extracted_data?.drafts)?doc.extracted_data.drafts:[],{preserved,prepared,confirmed}=udocReviewDraftState(prior,drafts,session.digest,session.interpretationHash);
   const record={saved_at:new Date().toISOString(),source_sha256:session.digest,interpretation_sha256:session.interpretationHash,status:session.result.status,attempts};
   const nextHistory=[...history.filter(item=>item.interpretation_sha256!==session.interpretationHash),record].slice(-20);
@@ -1560,7 +1567,7 @@ async function saveUdocReview(){
   udocClearPending(session);
   if(!udocReviewIsCurrent(session)){udocCloseStaleReview(session);return;}
   status.textContent=confirmed.length?'Revisión guardada. Se conserva el movimiento ya confirmado; no se ha creado otra propuesta económica.':prepared.length?'Revisión guardada. La propuesta queda pendiente de tu confirmación expresa.':'Revisión guardada. Esta lectura no puede crear un movimiento: completa o corrige sus errores en el archivo antes de una propuesta económica.';
-  dialog.close();
+  if(dialog.open||!preparing)dialog.close();
   try{await refreshAll()}catch{if(user?.id===session.owner&&household?.id===session.home)status.textContent='Revisión guardada. No se pudo actualizar la vista; consulta el Archivo de referencias.';return}
   if(user?.id!==session.owner||household?.id!==session.home)return;
   if(prepared.length){const refreshed=documents.find(d=>d.id===doc.id)||{...doc,extracted_data:{...(doc.extracted_data||{}),drafts:[...preserved,...prepared]}};renderDocDrafts(structuredClone(refreshed.extracted_data.drafts),refreshed);}
@@ -1617,6 +1624,18 @@ async function readUdocSelection(options={}){
   if(!recovered||serverRecovered){const locallyRetained=udocKeepPending(session,result);try{archived=await udocRetainRaw(archived,session,result);udocClearPending(session);}catch(error){udocRequireCurrentReview(session);rawSaveWarning=error.message+(locallyRetained?' La lectura queda pendiente en este navegador, para este usuario y hogar.':' No se pudo conservar una copia local; no cierres esta ventana.');}}
   const interpretations=result.attempts.filter(attempt=>attempt?.interpretation);
   if(!interpretations.length){status.textContent='UDOC no devolvió una propuesta que se pueda revisar.';return}
+  const interpretationHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(result.attempts)))),byte=>byte.toString(16).padStart(2,'0')).join('');
+  udocRequireCurrentReview(session);
+  udocReviewSession=Object.assign(session,{result,interpretations,interpretationHash,documentVersion:archived.updated_at,reviewBaseline:JSON.stringify(archived.extracted_data?.udoc_latest_review||null),rawSaveUnconfirmed:Boolean(rawSaveWarning)||!udocStoredResult(archived,digest)&&Boolean(udocPendingResult(session))});
+  const canPrepareMovement=options.prepareMovement&&!rawSaveWarning&&interpretations.every(attempt=>{
+   if(attempt.status==='INVALID_PROPOSAL')return false;
+   const values=Object.fromEntries((attempt.interpretation.fields||[]).map(field=>[field.path,field.value??null]));
+   return udocDraftsFromReview(attempt,values,{allowIncomplete:true}).length>0;
+  });
+  if(canPrepareMovement){
+   await saveUdocReview({prepareMovement:true});
+   return;
+  }
   const documentTypes={delivery_note:'Albarán',invoice:'Factura',unknown:'Tipo por confirmar'};
   for(const [index,attempt] of interpretations.entries()){
    const group=document.createElement('fieldset'),legend=document.createElement('legend');group.className='stack';
@@ -1648,9 +1667,6 @@ async function readUdocSelection(options={}){
    for(const issue of new Set([...(reading.warnings||[]),...(reading.contradictions||[]),...(attempt.issues||[])])){const note=document.createElement('p');note.textContent=issue;group.append(note)}
    fields.append(group);
   }
-   const interpretationHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(result.attempts)))),byte=>byte.toString(16).padStart(2,'0')).join('');
-   if(user?.id!==owner||household?.id!==home||selectedDocumentFiles[0]!==file)throw new Error('La sesión o el documento han cambiado.');
-   udocReviewSession=Object.assign(session,{result,interpretations,interpretationHash,documentVersion:archived.updated_at,reviewBaseline:JSON.stringify(archived.extracted_data?.udoc_latest_review||null),rawSaveUnconfirmed:Boolean(rawSaveWarning)||!udocStoredResult(archived,digest)&&Boolean(udocPendingResult(session))});
    document.getElementById('udocReviewSaveBtn').disabled=false;
    status.textContent=rawSaveWarning|| (recovered?'Lectura recuperada del archivo; sin nueva consulta a IA. ':'' )+(interpretations.some(a=>a.status==='INVALID_PROPOSAL')?'Lectura conservada con errores de validación. Debe guardarse y corregirse; permanece bloqueada para crear movimientos.':'Lectura disponible para revisión y guardado.');
   dialog.showModal();
@@ -1658,7 +1674,7 @@ async function readUdocSelection(options={}){
  finally{udocReviewButton.disabled=false}
 }
 udocReviewButton.addEventListener('click',()=>readUdocSelection());
-async function openStoredUdocReview(id,allowProvider=false){
+async function openStoredUdocReview(id,allowProvider=false,prepareMovement=false){
  if(udocArchiveOpening||udocReviewButton.disabled)return;
  const selectedBefore=selectedDocumentFiles,actor=user?.id,home=household?.id,doc=documents.find(d=>d.id===id&&d.household_id===home);
  if(!actor||!home||!doc||!udocReviewUrl||(allowProvider&&!canAnalyzeArchivedUdoc(doc)))return;
@@ -1672,7 +1688,7 @@ async function openStoredUdocReview(id,allowProvider=false){
    throw new Error('La sesión o la selección han cambiado.');
   const file=new File([blob],doc.file_name||'original',{type:doc.mime_type||blob.type||'application/octet-stream'});
   selectDocumentFiles({files:[file]});
-  await readUdocSelection({allowProvider,archivedId:doc.id,archivedPath:doc.storage_path,archivedVersion:doc.updated_at});
+  await readUdocSelection({allowProvider,prepareMovement,archivedId:doc.id,archivedPath:doc.storage_path,archivedVersion:doc.updated_at});
  }catch(error){
   if(user?.id===actor&&household?.id===home)status.textContent=error.message||'No se pudo recuperar la lectura.';
  }finally{udocArchiveOpening=false;}
@@ -2971,7 +2987,7 @@ const bottomMoreBtn=document.getElementById('bottomMoreBtn'),bottomMore=document
 if(bottomMoreBtn&&bottomMore){bottomMoreBtn.onclick=()=>{const opening=bottomMore.classList.contains('hidden');bottomMore.classList.toggle('hidden',!opening);bottomMoreBtn.setAttribute('aria-expanded',String(opening))};document.addEventListener('click',event=>{if(!bottomMore.contains(event.target)&&!bottomMoreBtn.contains(event.target)){bottomMore.classList.add('hidden');bottomMoreBtn.setAttribute('aria-expanded','false')}})}
 bindMovementControls();window.addEventListener('focus',()=>{if(user&&household){if(navigator.onLine)refreshAll();else updateSyncBadge()}});
 
-const APP_BUILD='30192';
+const APP_BUILD='30193';
 async function registerAppWorker(){
   if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || !new URL('.',location.href).pathname.endsWith('/domus-3/')) return;
   try{
