@@ -136,6 +136,19 @@ try{
   await page.evaluate(()=>localStorage.clear());await boot();await page.evaluate(()=>{fixtureNoArchiveSeed=true;const originalFetch=window.fetch;window.fetch=async(...args)=>{const response=await originalFetch(...args);if(String(args[0]).endsWith('/review')){await response.json();throw Error('Synthetic response lost');}return response;};});
   const beforeLost=reviewRequests,beforeRecovery=recoveryRequests;await page.setInputFiles('#docFile',{name:'lost-response.txt',mimeType:'text/plain',buffer:Buffer.from('lost response protocol source')});await page.click('#udocReviewBtn');await page.waitForFunction(()=>!document.getElementById('udocReviewBtn').disabled);assert.equal(reviewRequests,beforeLost+1);assert.equal(await page.evaluate(()=>Boolean(documents[0].extracted_data.udoc_pending_attempt)),true);
   await boot();await page.evaluate(()=>renderDocuments());await page.locator('#documentsList article button').first().click();await page.getByRole('button',{name:'Consultar lectura de IA',exact:true}).click();await page.locator('#docAnalysisModal.show').waitFor();assert.equal(reviewRequests,beforeLost+1);assert.equal(recoveryRequests,beforeRecovery+1);assert.equal(await page.evaluate(()=>documents[0].extracted_data.udoc_pending_attempt),null);assert.equal(await page.evaluate(()=>series.length),0);
+  // Explicit reanalysis sends exactly one authenticated request for the archived original.
+  await page.evaluate(()=>{openNextDocumentDraftBatch();renderDocuments()});
+  await page.locator('#documentsList article details').first().evaluate(node=>node.open=true);
+  const beforeExplicit=reviewRequests,uploadsBeforeExplicit=await page.evaluate(()=>fixtureUploads.length);
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.getByRole('button',{name:'Solicitar otro análisis con IA',exact:true}).click();
+  assert.equal(reviewRequests,beforeExplicit);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Solicitar otro análisis con IA',exact:true}).click();
+  await page.locator('#docAnalysisModal.show').waitFor();
+  assert.equal(reviewRequests,beforeExplicit+1);
+  assert.equal(await page.evaluate(()=>fixtureUploads.length),uploadsBeforeExplicit);
+  assert.equal(await page.evaluate(()=>series.length),0);
   await page.evaluate(()=>localStorage.clear());
   await boot();
   async function installRemovalFixture(create=false){
