@@ -23,6 +23,7 @@ async function setup(mode){
   updated_at:oldVersion,extracted_data:{source_sha256:digest}};
  const attempts=[{status:mode==='invalid'?'INVALID_PROPOSAL':'NEEDS_REVIEW',interpretation:{document_type:'invoice',fields:Object.keys(values).map(path=>({path}))}}];
  const context=vm.createContext({
+  normDocText: v=>String(v).toLowerCase(),personFromDocumentText:()=>null,
   document:{getElementById:get,querySelectorAll:()=>Object.entries(values).map(([path,value])=>({dataset:{udocPath:path},value}))},
   crypto:webcrypto,structuredClone,file,digest,attempts,selectedDocumentFiles:[file],
   user:{id:'actor-a'},household:{id:'home-a'},documents:[],
