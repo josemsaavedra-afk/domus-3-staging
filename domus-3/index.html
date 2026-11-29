@@ -278,7 +278,7 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
 
 <div id="appScreen" class="shell hidden">
 <aside>
-  <div class="brand">DOMUS · 3.0.0-rc.1.151 · Build 30195<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
+  <div class="brand">DOMUS · 3.0.0-rc.1.152 · Build 30196<small><span class="sync-dot"></span>Sincronizado con Supabase</small></div>
   <nav class="app-nav">
     <span class="nav-group">Día a día</span>
     <button data-view="dashboard" class="active"><span class="nav-icon">⌂</span><span>Inicio</span></button>
@@ -380,7 +380,8 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
     <div class="grid two">
       <div class="card"><div class="section-title"><h2>Gestión de documentos</h2><span class="badge-v">3.0 · RC1</span></div>
         <div class="stack">
-          <div class="field"><label>Documentos</label><div class="actions"><button class="btn" type="button" onclick="document.getElementById('docCamera').click()">Fotografiar documento</button><button class="btn" type="button" onclick="document.getElementById('docPhoto').click()">🖼️ Fototeca</button><button class="btn primary" type="button" onclick="document.getElementById('docFile').click()">Subir documentos</button></div><input id="docCamera" class="hidden" type="file" accept="image/*" capture="environment" onchange="selectDocumentFiles(this)"><input id="docPhoto" class="hidden" type="file" accept="image/*" multiple onchange="selectDocumentFiles(this)"><input id="docFile" class="hidden" type="file" multiple accept="image/*,.pdf,application/pdf,.csv,text/csv,text/plain" onchange="selectDocumentFiles(this)"><div id="docSelectedFile" class="muted" style="margin-top:8px">Ningún archivo seleccionado.</div></div>
+          <div class="field"><label>Documentos</label><div class="actions"><button class="btn" type="button" onclick="document.getElementById('docCamera').click()">Fotografiar documento</button><button class="btn" type="button" onclick="document.getElementById('docPhoto').click()">🖼️ Fototeca</button><button class="btn primary" type="button" onclick="document.getElementById('docFile').click()">Subir documentos</button></div><input id="docCamera" class="hidden" type="file" accept="image/*" capture="environment" onchange="archiveCameraPhoto(this)"><input id="docPhoto" class="hidden" type="file" accept="image/*" multiple onchange="selectDocumentFiles(this)"><input id="docFile" class="hidden" type="file" multiple accept="image/*,.pdf,application/pdf,.csv,text/csv,text/plain" onchange="selectDocumentFiles(this)"><div id="docSelectedFile" class="muted" style="margin-top:8px">Ningún archivo seleccionado.</div></div>
+          <div id="docProgress" class="progress" role="status" aria-live="polite"></div>
           <div class="field"><label for="docType">Tipo por defecto</label><select id="docType"><option value="invoice">Factura</option><option value="ticket">Ticket</option><option value="receipt">Recibo</option><option value="bank_statement">Extracto bancario</option><option value="proof">Justificante de pago/cobro</option><option value="other">Otro</option></select></div>
           <div class="field"><label for="docDate">Fecha alternativa si no se puede leer (opcional)</label><input id="docDate" type="date"></div>
           <div class="field"><label for="docSeries">Vincular a movimiento existente (opcional)</label><select id="docSeries"></select></div>
@@ -394,7 +395,6 @@ button.btn.domus-sync-error{background:#b42318!important;color:#fff!important}
             <div id="udocReviewFields" class="stack"></div>
             <div class="actions"><button id="udocReviewSaveBtn" class="btn primary" type="button">Guardar revisión</button><form method="dialog"><button class="btn" type="submit">Cerrar revisión</button></form></div>
           </dialog>
-          <div id="docProgress" class="progress"></div>
           <div class="doc-batch"><strong>Control de duplicados</strong><div class="muted">DOMUS comprueba número de factura y emisor. Compartir fecha e importe no basta para considerar dos facturas duplicadas.</div></div>
         </div>
       </div>
@@ -1139,6 +1139,7 @@ function documentArchiveState(d){
  if(udocHasReadableReview(d))return {label:'LECTURA IA GUARDADA',color:'#11633b',bg:'#e4f5e9',detail:'Lectura conservada para revisar sin volver a consultar IA; no crea movimientos por sí sola.'};
  if(d.extracted_data?.udoc_pending_attempt)return {label:'LECTURA SIN CONFIRMAR',color:'#8b4500',bg:'#fff0d6',detail:'Hay un intento pendiente de comprobar. No se volverá a consultar IA automáticamente.'};
  if(d.series_id&&series.some(m=>m.id===d.series_id))return {label:'VINCULADO',color:'#11633b',bg:'#e4f5e9',detail:'Documento asociado a un movimiento existente'};
+ if(d.analysis_status==='pending'&&d.file_retained)return {label:'PENDIENTE DE ANALIZAR',detail:'Original guardado'};
  return {label:'SIN PROPUESTA',color:'#a4262c',bg:'#ffebed',detail:'No hay propuesta confirmada; revisa la lectura'};
 }
 function canAnalyzeArchivedUdoc(d){
@@ -1291,16 +1292,26 @@ async function prepareDocumentCatalogs(){
   Promise.resolve(refreshAll()).then(ready,()=>finish(Error('No se pudieron cargar personas y cuentas. Reintenta la lectura.')));
  });
 }
-async function importSelectedDocuments(){
- if(!selectedDocumentFiles.length)return alert('Selecciona uno o varios documentos desde Archivos/iCloud, Cámara o Fototeca.');
- const btn=document.getElementById('uploadDocBtn');setBusy(btn,true);pendingDocumentDraftBatches=[];
- const files=[...selectedDocumentFiles],failures=[],seenInBatch=[];let processed=0,skippedDuplicates=0;
+async function archiveCameraPhoto(input){
+ const photo=input.files?.[0];
+ if(!photo)return;
+ input.value='';
+ await importSelectedDocuments(photo);
+}
+let archivingDocuments=false;
+async function importSelectedDocuments(cameraPhoto=null){
+ if(archivingDocuments)return;
+ const camera=Boolean(cameraPhoto);
+ const selection=camera?[cameraPhoto]:selectedDocumentFiles;
+ if(!selection.length)return alert('Selecciona uno o varios documentos desde Archivos/iCloud, Cámara o Fototeca.');
+ const btn=document.getElementById('uploadDocBtn');
+ archivingDocuments=true;setBusy(btn,true);pendingDocumentDraftBatches=[];
+ const files=[...selection],failures=[],seenInBatch=[];let processed=0,skippedDuplicates=0;
  try{
-  document.getElementById('docProgress').textContent='Preparando personas y cuentas…';
-  await prepareDocumentCatalogs();
+  if(!camera)await prepareDocumentCatalogs();
   for(let i=0;i<files.length;i++){
    const file=files[i];let row=null;
-   document.getElementById('docProgress').textContent=`Leyendo ${i+1}/${files.length}: ${file.name}`;
+   document.getElementById('docProgress').textContent=camera?'Guardando foto…':`Guardando ${i+1}/${files.length}: ${file.name}`;
    try{
     // Conservative duplicate hint: same name and byte count are not proof of identical content.
     // Never silently discard or automatically overwrite an existing document.
@@ -1335,7 +1346,7 @@ async function importSelectedDocuments(){
       if(!proceed){skippedDuplicates++;continue;}
     }
     seenInBatch.push({name:file.name,size:file.size,digest:fileDigest});
-    const inserted=await sb.from('documents').insert({household_id:household.id,series_id:document.getElementById('docSeries').value||null,file_name:file.name,storage_path:null,mime_type:file.type||null,file_size:file.size,document_type:document.getElementById('docType').value,document_date:document.getElementById('docDate').value||null,notes:document.getElementById('docNotes').value.trim()||null,analysis_status:'processing',file_retained:false,source_kind:'icloud'}).select('*').single();
+    const inserted=await sb.from('documents').insert({household_id:household.id,series_id:camera?null:document.getElementById('docSeries').value||null,file_name:file.name,storage_path:null,mime_type:file.type||null,file_size:file.size,document_type:camera?'other':document.getElementById('docType').value,document_date:camera?null:document.getElementById('docDate').value||null,notes:camera?null:document.getElementById('docNotes').value.trim()||null,analysis_status:'processing',file_retained:false,source_kind:'icloud'}).select('*').single();
     if(inserted.error)throw inserted.error;
     row=inserted.data;
     const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-110)||'documento';
@@ -1349,15 +1360,16 @@ async function importSelectedDocuments(){
     if(row?.id){try{await updateRowSafely('documents',row.id,{analysis_status:'error'})}catch(markErr){console.error('No se pudo marcar el documento fallido',markErr)}}
    }
   }
-  if(!failures.length){selectedDocumentFiles=[];['docFile','docPhoto','docCamera'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('docSelectedFile').textContent='Ningún archivo seleccionado.'}
-  else{selectedDocumentFiles=files.filter(f=>failures.some(e=>e.startsWith(f.name+':')));document.getElementById('docSelectedFile').textContent=selectedDocumentFiles.length+' archivo(s) con incidencia. Comprueba el Archivo de referencia antes de volver a subirlos para evitar duplicados.'}
+  if(!camera&&!failures.length){selectedDocumentFiles=[];['docFile','docPhoto','docCamera'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('docSelectedFile').textContent='Ningún archivo seleccionado.'}
+  else if(!camera){selectedDocumentFiles=files.filter(f=>failures.some(e=>e.startsWith(f.name+':')));document.getElementById('docSelectedFile').textContent=selectedDocumentFiles.length+' archivo(s) con incidencia. Comprueba el Archivo de referencia antes de volver a subirlos para evitar duplicados.'}
   document.getElementById('docProgress').textContent=`${processed}/${files.length} documentos archivados; ${skippedDuplicates} posibles duplicados omitidos; ${failures.length} con error. Solo se crean movimientos al confirmar cada propuesta.`+(failures.length?' Fallos: '+failures.join(' | '):'');
+  if(camera&&processed)document.getElementById('docProgress').textContent='✓ Foto guardada en el archivo. Pendiente de analizar.';
   await refreshAll();
   pendingDocumentDraftBatches.sort((a,b)=>{const rank=x=>x.drafts.some(d=>d.type==='income')?0:x.drafts.some(d=>['commission','insurance','prefinance_fee'].includes(d.movement_role))?2:1;return rank(a)-rank(b)});
   if(pendingDocumentDraftBatches.length)openNextDocumentDraftBatch();
   if(failures.length)alert('No se han guardado todos los archivos. '+processed+' de '+files.length+' correctos. Revisa el listado de documentos: '+failures.join(' | '));
  }catch(err){alert(friendlyCloudError(err));document.getElementById('docProgress').textContent='Error: '+friendlyCloudError(err)}
- finally{setBusy(btn,false)}
+ finally{archivingDocuments=false;setBusy(btn,false)}
 }
 const udocReviewButton=document.getElementById('udocReviewBtn');
 let udocReviewSession=null,udocReviewSaving=false,udocArchiveOpening=false;
@@ -3056,7 +3068,7 @@ const bottomMoreBtn=document.getElementById('bottomMoreBtn'),bottomMore=document
 if(bottomMoreBtn&&bottomMore){bottomMoreBtn.onclick=()=>{const opening=bottomMore.classList.contains('hidden');bottomMore.classList.toggle('hidden',!opening);bottomMoreBtn.setAttribute('aria-expanded',String(opening))};document.addEventListener('click',event=>{if(!bottomMore.contains(event.target)&&!bottomMoreBtn.contains(event.target)){bottomMore.classList.add('hidden');bottomMoreBtn.setAttribute('aria-expanded','false')}})}
 bindMovementControls();window.addEventListener('focus',()=>{if(user&&household){if(navigator.onLine)refreshAll();else updateSyncBadge()}});
 
-const APP_BUILD='30195';
+const APP_BUILD='30196';
 async function registerAppWorker(){
   if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || !new URL('.',location.href).pathname.endsWith('/domus-3/')) return;
   try{
